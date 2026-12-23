@@ -1,0 +1,261 @@
+(function () {
+  'use strict';
+  const VER = '1.0.0', KEY = 'fr_v1', PREV = 'fr_prev', C = Core, $ = s => document.querySelector(s);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const MON = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'], DOW = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัส', 'ศุกร์', 'เสาร์'];
+  const today = () => C.iso(new Date()), dow = d => C.parse(d).getDay();
+  const dm = d => Number(d.slice(8)) + ' ' + MON[+d.slice(5, 7) - 1], dmy = d => dm(d) + ' ' + (+d.slice(2, 4) + 43) % 100, mName = m => MON[+m.slice(5) - 1] + ' ' + (+m.slice(2, 4) + 43) % 100;
+  const hm = t => t ? Number(t.split(':')[0]) + ':' + t.split(':')[1] : 'ใส่เวลา';
+
+  let st = null, broken = false;
+  try { const raw = localStorage.getItem(KEY); if (raw) { st = C.restore(JSON.parse(raw)); broken = !st; } } catch (e) { broken = true; }
+  if (broken) try { localStorage.setItem(PREV + '_broken', localStorage.getItem(KEY)); } catch (e) { /* ไม่มีที่เก็บ */ }
+  if (!st) st = C.fresh(today());
+  let tab = 0, scope = 'today', date = today(), month = C.ym(date), showInc = false, q = '', dayWas = today();
+
+  const toast = t => { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 2800); };
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(st)); return true; } catch (e) { toast('บันทึกไม่สำเร็จ พื้นที่ในเครื่องเต็มหรือถูกปิด'); return false; } }
+  const D = () => st.days[date] = st.days[date] || C.emptyDay();
+  const box = s => (s || scope) === 'tmr' ? D().tmr : D();
+  const forDate = () => scope === 'tmr' ? C.add(date, 1) : date;
+  const mem = id => st.members.find(m => m.id === id);
+  const pkgOf = id => { for (const m of st.members) for (const p of m.pkgs) if (p.id === id) return p; return null; };
+  const done = msg => { save(); close(); render(); if (msg) toast(msg); };
+
+  // ---------- หน้าจอ ----------
+  const NAV = [['วันนี้', '<path d="M8 6h12M8 12h12M8 18h12M3.500 6l.800.800L6 5M3.500 12l.800.800L6 11M3.500 18l.800.800L6 17"/>'], ['ส่ง', '<path d="M21 3L10 14M21 3l-7 18-4-7-7-4z"/>'], ['ภาพรวม', '<path d="M4 20V11M10 20V4M16 20v-7M21 20H3"/>'], ['เมมเบอร์', '<circle cx="9" cy="8" r="3.500"/><path d="M2.500 20c0-4 3-6 6.500-6s6.500 2 6.500 6M16 5a3.500 3.500 0 010 6.500M18 14.500c2.200.800 3.500 2.700 3.500 5.500"/>']];
+  const pick = () => `<div class="pill">${dm(date)}<input type="date" id="date" aria-label="เลือกวันที่" value="${date}" max="${today()}"></div>`;
+  const head = (t, s, r) => { $('#hd').innerHTML = `<div><h1>${t}</h1><p>${s}</p></div>${r || ''}`; };
+  function render() {
+    const y = $('#view').scrollTop;
+    $('#nav').innerHTML = NAV.map((n, i) => `<button data-a="tab" data-v="${i}" class="${i === tab ? 'on' : ''}"${i === tab ? ' aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${n[1]}</svg>${n[0]}</button>`).join('');
+    $('#view').innerHTML = [vDay, vSend, vSum, vMem][tab](); $('#view').scrollTop = y;
+  }
+
+  function vDay() {
+    const x = C.day(st, date), w = st.cfg.week[dow(date)] || {}, b = scope === 'tmr' ? x.tmr : x, isT = scope === 'today';
+    head(date === today() ? 'วันนี้ทำอะไรบ้าง' : 'บันทึก ' + dm(date), DOW[dow(date)] + ' ' + dm(date) + (x.off ? ' · ลา/หยุด' : w.off ? ' · วันหยุด' : w.text ? ' · ' + esc(w.text) : ''), pick());
+    const usedM = new Set(b.pt.map(p => p.mid).filter(Boolean)), rest = st.members.filter(m => !usedM.has(m.id));
+    const fd = dow(forDate()); rest.sort((a, c) => (c.usual && c.usual[fd] ? 1 : 0) - (a.usual && a.usual[fd] ? 1 : 0));
+    const prev = C.day(st, C.add(date, -1)).tmr, canPull = isT && !b.pt.length && !b.cls.length && prev.pt.length + prev.cls.length;
+    const usedC = new Set(b.cls.map(c => c.type)), sug = st.cfg.usualClass[fd] || {};
+    return (!st.members.length && !Object.keys(st.days).length ? startCard() : '') +
+      `<div class="tabs"><button data-a="scope" data-v="today" class="${isT ? 'on' : ''}">${date === today() ? 'วันนี้' : dm(date)}</button><button data-a="scope" data-v="tmr" class="${isT ? '' : 'on'}">${date === today() ? 'นัดพรุ่งนี้' : 'นัด ' + dm(C.add(date, 1))} (${x.tmr.pt.length})</button></div>` +
+      (canPull ? `<button class="box" style="margin-top:10px" data-a="pull"><span class="row"><span>เมื่อวานจดนัดไว้ ${canPull} รายการ</span><b class="lk">นำมาใส่</b></span></button>` : '') +
+      `<h2>${isT ? 'สอนใคร' : 'นัดใครไว้'} <span>แตะชื่อเพื่อใส่ประเภทและเวลา</span></h2><div class="chips">${b.pt.slice().sort(C.byTime).map(p => `<button class="c on${p.time ? '' : ' no'}" data-a="pt" data-v="${p.id}">${esc(p.name)}<i>${p.kind} ${hm(p.time)}</i></button>`).join('')}${rest.map(m => `<button class="c" data-a="ptnew" data-v="${m.id}">${esc(m.name)}</button>`).join('')}<button class="c add" data-a="name">+ เพิ่มชื่อ</button></div>` +
+      `<h2>คลาส</h2><div class="chips">${b.cls.slice().sort(C.byTime).map(c => `<button class="c on${c.time ? '' : ' no'}" data-a="cls" data-v="${c.id}">${esc(c.type)}<i>${hm(c.time)}</i></button>`).join('')}${C.CLASSES.filter(c => !usedC.has(c)).map(c => `<button class="c" data-a="clsnew" data-v="${c}">${c}${sug[c] ? `<i class="mut">${hm(sug[c])}</i>` : ''}</button>`).join('')}</div>` +
+      (isT ? `<h2>Body First / Body Start <span>แตะเพื่อเพิ่ม</span></h2><div class="st">${[['bf', 0, 'BF1'], ['bf', 1, 'BF2'], ['bf', 2, 'BF3'], ['bs', 0, 'BS1'], ['bs', 1, 'BS2']].map(([k, i, l]) => `<div class="${x[k][i] ? 'on' : ''}"><button class="up" data-a="bump" data-v="${k},${i},1" aria-label="เพิ่ม ${l}"><small>${l}</small><b>${x[k][i]}</b></button>${x[k][i] ? `<button class="dn" data-a="bump" data-v="${k},${i},-1" aria-label="ลด ${l}">−</button>` : ''}</div>`).join('')}</div>` +
+        `<h2>ยอดขาย</h2>${x.sold.map(s => `<button class="box" data-a="sale" data-v="${s.id}"><span class="row"><span><b>${esc(s.name)}</b><br><span class="mut">${esc(s.tier)} ${s.hrs} ครั้ง</span></span><b style="font-size:17px">฿${C.fmt(s.final)}</b></span></button>`).join('')}<button class="c add wide" data-a="sale" data-v="">+ เพิ่มยอดขาย</button><button class="btn pri" style="margin-top:16px" data-a="tab" data-v="1">ตรวจแล้วไปหน้าส่ง</button>` : '<button class="btn pri" style="margin-top:18px" data-a="tab" data-v="1">ตรวจแล้วไปหน้าส่ง</button>');
+  }
+  const poHere = () => { try { return !!localStorage.getItem('po_clients'); } catch (e) { return false; } };
+  const startCard = () => `<div class="box" style="margin-bottom:12px"><b>เริ่มจากข้อมูลเดิม</b><p class="mut" style="margin-top:3px">${poHere() ? 'เจอข้อมูล Pixel Office ในเครื่องนี้ ดึงมาใช้ได้เลย ข้อมูลเดิมไม่หาย' : 'ใน Pixel Office ไปที่ ตั้งค่า → ข้อมูล → สำรองทั้งหมด แล้วเลือกไฟล์นั้นที่นี่'}</p>${poHere() ? '<button class="btn pri" data-a="pohere">ดึงจาก Pixel Office</button>' : ''}<button class="btn${poHere() ? '' : ' pri'}" data-a="file">เลือกไฟล์ข้อมูล</button></div>`;
+
+  function vSend() {
+    head('ส่งรายงาน', 'ฟอร์ม Fluke · ยอด MTD คิดให้อัตโนมัติ', pick());
+    const w = C.check(st, date), f = C.fluke(st, date), x = C.day(st, date), at = x.sentAt && new Date(x.sentAt);
+    const changed = x.sentText && x.sentText !== f;
+    return (changed ? '<div class="box warn">มีการแก้หลังส่งไปแล้ว ควรส่งใหม่</div>' : at ? `<div class="box row" style="margin-bottom:8px"><span>ส่งแล้ว${x.sentText ? ' ' + dm(C.iso(at)) + ' ' + C.pad(at.getHours()) + ':' + C.pad(at.getMinutes()) : ''}</span><button class="lk" style="min-height:30px" data-a="unsent">ยังไม่ได้ส่ง</button></div>` : !w.length ? '<div class="box row" style="margin-bottom:8px"><span>ข้อมูลครบแล้ว</span><span class="tag g">✓ พร้อมส่ง</span></div>' : '') +
+      w.map(i => `<button class="box warn" data-a="fix" data-v="${i.k}"><span class="row"><span>! ${i.t}</span><b>แก้</b></span></button>`).join('') +
+      `<div class="box" style="padding:13px 16px"><pre id="form">${esc(f)}</pre></div><button class="btn line" data-a="share">แชร์เข้า LINE</button><button class="btn" data-a="copy">คัดลอกข้อความ</button>`;
+  }
+
+  function vSum() {
+    const T = today(), o = C.overview(st, month, T), inc = C.income(st, month, T), pd = o.cur ? C.pending(st, T) : [], m = st.months[month] || {};
+    head('ภาพรวม ' + MON[+month.slice(5) - 1], o.cur ? 'วันที่ ' + o.dayNo + ' จาก ' + o.N : 'ทั้งเดือน', `<div class="pill">${mName(month)}<input type="month" id="month" aria-label="เลือกเดือน" value="${month}" max="${C.ym(T)}"></div>`);
+    const gap = Math.round(o.con.gap), tag = !o.con.target ? '' : !o.con.rem ? '<span class="tag g">✓ ครบเป้า</span>' : !o.cur ? '<span class="tag w">! ขาด ' + C.fmt(o.con.rem) + ' ชม.</span>' : gap < 0 ? `<span class="tag w">! ช้ากว่าแผน ${-gap} ชม.</span>` : `<span class="tag g">✓ ${gap ? 'เร็วกว่าแผน ' + gap + ' ชม.' : 'ตามแผน'}</span>`;
+    const meter = (n, g, txt, extra) => `<div style="margin-top:9px"><div class="row"><b>${n}</b><span class="mut">${txt}</span></div>${g.target ? `<div class="m"><i style="width:${Math.min(100, g.pct)}%"></i>${o.cur ? `<u style="left:${o.dayNo / o.N * 100}%"></u>` : ''}</div><div class="mut">${Math.round(g.pct)}% · ${extra}</div>` : '<div class="mut">ยังไม่ได้ตั้งเป้า</div>'}</div>`;
+    return `<div class="box"><div class="row"><b>ชั่วโมงสอนสะสม (Con)</b>${tag}</div>${chart(o)}</div>` +
+      `<div class="box">${meter('ยอดขาย', o.sold, '฿' + C.fmt(o.sold.done) + (o.sold.target ? ' / ' + C.fmt(o.sold.target) : ''), !o.sold.rem ? 'ครบเป้าแล้ว' : !o.cur ? 'ไม่ครบเป้า' : (o.sold.gap >= 0 ? 'เร็วกว่าแผน' : 'ช้ากว่าแผน') + ' (ขีดดำ = แผนถึงวันนี้)')}${meter('คลาส', o.cls, C.fmt(o.cls.done) + (o.cls.target ? ' / ' + C.fmt(o.cls.target) : ''), o.cls.rem ? 'ขาดอีก ' + C.fmt(o.cls.rem) + ' คลาส' : 'ครบแล้ว')}<button class="lk" style="padding:0;margin-top:4px" data-a="bg">ตั้ง BG และเป้าของเดือน</button></div>` +
+      `<button class="box" data-a="inc" aria-expanded="${showInc}"><span class="row"><span><span class="mut">รายได้โดยประมาณ</span><br><b class="big">${showInc ? '฿' + C.fmt(Math.round(inc.total)) : '••••••'}</b></span><span class="mut" style="text-align:right">${showInc ? 'สอน ' + C.fmt(Math.round(inc.teach)) + '<br>ค่าคอม ' + C.fmt(Math.round(inc.comm)) + (inc.cls ? '<br>คลาส ' + C.fmt(inc.cls) : '') : 'แตะเพื่อดู'}</span></span>${showInc && inc.pending ? `<span class="mut">ถ้าคลาสไม่ครบตอนสิ้นเดือน จะถูกหัก ฿${C.fmt(inc.pending)} (ยังไม่รวม)</span>` : ''}</button>` +
+      (o.cur && !Object.values(st.cfg.week).some(w => w.off) ? '<button class="box warn" style="margin-top:8px" data-a="set"><span class="row"><span>! ยังไม่ได้ตั้งวันหยุดประจำ วันทำงานที่เหลือจึงนับทุกวัน</span><b>ตั้ง</b></span></button>' : '') +
+      (o.todo.length ? `<h2>ควรทำต่อ</h2><div class="box"><ul>${o.todo.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>` : '') +
+      (pd.length ? `<h2>งานค้าง <span>${pd.length} วันยังไม่ได้ส่งรายงาน</span></h2>${pd.slice(0, 5).map(d => `<div class="box row" style="padding:3px 8px 3px 14px"><span>${dm(d)}</span><span>${C.hasWork(st.days[d]) ? '' : `<button class="lk mut" data-a="off" data-v="${d}">ลา/หยุด</button>`}<button class="lk" data-a="open" data-v="${d}">เปิด</button></span></div>`).join('')}` : '') +
+      `<button class="btn" style="margin-top:16px" data-a="set">ตั้งค่าและสำรองข้อมูล</button>`;
+  }
+  function chart(o) {
+    const top = Math.max(o.con.target, o.line[o.line.length - 1], 10), X = d => 26 + d / o.N * 284, Y = v => 112 - v / top * 98, last = o.line.length - 1, v = o.line[last], low = Y(v) > 92;
+    return `<svg viewBox="0 0 326 134" width="100%" role="img" aria-label="สอนสะสม ${v} ชั่วโมง${o.con.target ? ' จากเป้า ' + o.con.target : ''}" style="display:block;font:400 12px P,sans-serif;margin-top:4px" fill="#55645d">${[0, Math.round(top / 2), top].map(g => `<path d="M26 ${Y(g)}H310" stroke="#e3e8e4"/><text x="20" y="${Y(g) + 4}" text-anchor="end">${Math.round(g)}</text>`).join('')}${o.con.target ? `<path d="M${X(0)} ${Y(0)}L${X(o.N)} ${Y(o.con.target)}" stroke="#7c8a83" stroke-width="1.5" stroke-dasharray="4 4" fill="none"/><text x="${X(o.N * .52)}" y="${Y(o.con.target * .76)}" text-anchor="end">แผนตามวัน</text>` : ''}<path d="M${o.line.map((g, d) => X(d).toFixed(1) + ' ' + Y(g).toFixed(1)).join('L')}" stroke="#17654f" stroke-width="2.2" fill="none" stroke-linejoin="round"/><circle cx="${X(last)}" cy="${Y(v)}" r="5" fill="#17654f" stroke="#fff" stroke-width="2"/><text x="${last > o.N * .75 ? X(last) - 4 : X(last) + 8}" y="${low ? Y(v) - 9 : Y(v) + 18}" text-anchor="${last > o.N * .75 ? 'end' : 'start'}" fill="#17231f" font-weight="600">ทำได้ ${C.fmt(v)}</text>${[1, 10, 20, o.N].map(d => `<text x="${X(d)}" y="130" text-anchor="middle">${d}</text>`).join('')}</svg>`;
+  }
+
+  function vMem() {
+    const L = st.members.map(m => ({ m, i: C.memberInfo(st, m, today()) })), need = L.filter(r => r.i.flag).length;
+    head('เมมเบอร์', L.length + ' คน' + (need ? ' · ต้องดูแล ' + need + ' คน' : ''), '<button class="pill" data-a="mem" data-v="">+ เพิ่ม</button>');
+    return `<input id="q" class="box" type="search" style="font-size:16px" placeholder="ค้นหาชื่อ" aria-label="ค้นหาชื่อ" value="${esc(q)}"><div id="ml">${memList(L)}</div>`;
+  }
+  function memList(L) {
+    L = L || st.members.map(m => ({ m, i: C.memberInfo(st, m, today()) }));
+    const k = q.trim().toLowerCase(); L = L.filter(r => !k || (r.m.name + ' ' + r.m.code).toLowerCase().includes(k)).sort((a, b) => a.m.name.localeCompare(b.m.name));
+    const card = ({ m, i }) => `<button class="box" data-a="mem" data-v="${m.id}"><span class="row" style="margin-bottom:3px"><b style="font-size:16px">${esc(m.name)} ${i.flag ? `<span class="tag ${i.flag}">! ${i.text}</span>` : ''}</b><span style="white-space:nowrap"><b style="font-size:19px">${C.fmt(i.total)}</b><span class="mut"> ชม.</span></span></span><span class="mut">${i.next ? esc(i.next.p.name) + (i.next.p.expires ? ' · หมดอายุ ' + dmy(i.next.p.expires) : '') + (i.act.length > 1 ? ' · อีก ' + (i.act.length - 1) + ' แพ็กเกจ' : '') : m.pkgs.length ? 'ใช้ครบแล้ว' : 'ยังไม่มีแพ็กเกจ'}</span></button>`;
+    const a = L.filter(r => r.i.flag), b = L.filter(r => !r.i.flag);
+    return (a.length ? '<h2>ต้องดูแลก่อน</h2>' + a.map(card).join('') : '') + (b.length ? `<h2>${a.length ? 'คนอื่น' : 'ทั้งหมด'}</h2>` + b.map(card).join('') : '') + (L.length ? '' : `<p class="mut" style="padding:24px 0;text-align:center">${k ? 'ไม่พบชื่อนี้' : 'ยังไม่มีเมมเบอร์'}</p>`);
+  }
+
+  // ---------- แผ่นกรอกข้อมูล ----------
+  let H = {}, back = null;
+  function sheet(html, handlers) { if (!$('#scrim').classList.contains('open')) back = document.activeElement; H = handlers || {}; $('#sheet').innerHTML = html + '<p class="err" id="err" role="alert"></p>'; $('#scrim').classList.add('open'); $('#sheet').scrollTop = 0; }
+  function close() { $('#scrim').classList.remove('open'); $('#sheet').innerHTML = ''; H = {}; if (back && back.isConnected) back.focus({ preventScroll: true }); }
+  const err = t => { $('#err').textContent = t; $('#err').scrollIntoView({ block: 'nearest' }); };
+  const val = id => $('#' + id) ? $('#' + id).value.trim() : '', num = id => Math.max(0, C.n(val(id)));
+  const seg = (act, opts, cur) => `<div class="seg">${opts.map(([v, t]) => `<button data-s="${act}" data-v="${esc(v)}" class="${String(v) === String(cur) ? 'on' : ''}" aria-pressed="${String(v) === String(cur)}">${esc(t)}</button>`).join('')}</div>`;
+  const fld = (id, l, v, a) => `<label>${l}<input id="${id}" value="${esc(v)}" ${a || ''}></label>`;
+  const nf = (id, l, v) => fld(id, l, v || '', 'type="text" inputmode="decimal" autocomplete="off"');
+  const ok = '<button class="btn pri" data-s="ok">บันทึก</button>', cancel = '<button class="btn" data-s="x">ยกเลิก</button>';
+
+  function ptSheet(entry, who) {
+    const isT = scope === 'today', L = box().pt, m = who.mid ? mem(who.mid) : null, d = forDate();
+    const cur = entry || { kind: m && C.pickPkg(st, m, 'PT', d) == null && C.pickPkg(st, m, '5ST', d) ? '5ST' : 'PT', time: (m && m.usual && m.usual[dow(d)]) || '', pkgId: '' };
+    let kind = cur.kind, pid = entry ? cur.pkgId : (C.pickPkg(st, m, kind, d) || {}).id || '';
+    const draw = t => {
+      const pk = m && isT && kind !== 'RA' && !cur.old ? m.pkgs.filter(p => C.left(st, p) > 0 || p.id === cur.pkgId) : [];
+      sheet(`<h3>${esc(who.name)}</h3>${seg('kind', [['PT', 'PT'], ['5ST', '5ST'], ['RA', 'RA']], kind)}${fld('tm', 'กี่โมง', t, 'type="time"')}` +
+        (pk.length ? `<label>หักชั่วโมงจาก</label>${seg('pkg', pk.map(p => [p.id, p.name + ' (เหลือ ' + C.fmt(C.left(st, p) + (p.id === cur.pkgId ? 1 : 0)) + ')']).concat([['', 'ไม่หัก']]), pid)}` : isT && cur.old ? '<p class="mut" style="margin-top:10px">ชั่วโมงนี้หักไปแล้วในแอพเดิม</p>' : isT && kind !== 'RA' ? '<p class="mut" style="margin-top:10px">ไม่มีแพ็กเกจให้หักชั่วโมง</p>' : '') +
+        ok + (entry ? '<button class="btn" data-s="again">+ เพิ่มอีกรอบ</button><button class="btn del" data-s="del">เอาออก</button>' : cancel), {
+        kind: v => { kind = v; pid = (C.pickPkg(st, m, kind, d) || {}).id || ''; draw(val('tm')); }, pkg: v => { pid = v; draw(val('tm')); },
+        ok: () => { const r = { id: entry ? entry.id : C.uid(), mid: who.mid || '', name: who.name, kind, time: val('tm'), pkgId: isT && kind !== 'RA' && !cur.old ? pid : '' }; if (cur.old) r.old = true; if (entry) L[L.findIndex(p => p.id === entry.id)] = r; else L.push(r); done(); },
+        again: () => ptSheet(null, who), del: () => { L.splice(L.findIndex(p => p.id === entry.id), 1); done(cur.old && kind !== 'RA' ? 'เอาออกแล้ว ชั่วโมงที่หักในแอพเดิมต้องแก้ที่หน้าเมมเบอร์' : 'เอาออกแล้ว'); }
+      });
+    };
+    draw(cur.time);
+  }
+  function clsSheet(entry, type) {
+    const L = box().cls, t = entry ? entry.time : (st.cfg.usualClass[dow(forDate())] || {})[type] || '';
+    sheet(`<h3>คลาส ${esc(type)}</h3>${fld('tm', 'เริ่มกี่โมง', t, 'type="time"')}${ok}${entry ? '<button class="btn" data-s="again">+ เพิ่มอีกรอบ</button><button class="btn del" data-s="del">เอาออก</button>' : cancel}`, {
+      ok: () => { if (entry) entry.time = val('tm'); else L.push({ id: C.uid(), type, time: val('tm') }); done(); }, again: () => clsSheet(null, type), del: () => { L.splice(L.indexOf(entry), 1); done('เอาออกแล้ว'); }
+    });
+  }
+  function nameSheet() {
+    sheet(`<h3>เพิ่มชื่อ</h3>${fld('nm', 'ชื่อ', '', 'autocomplete="off" maxlength="40"')}<label class="ck"><input type="checkbox" id="keep" checked> เก็บเป็นเมมเบอร์</label><button class="btn pri" data-s="ok">ต่อไป</button>${cancel}`, {
+      ok: () => { const n = val('nm'); if (!n) return err('ใส่ชื่อก่อน'); let m = st.members.find(x => x.name.toLowerCase() === n.toLowerCase()); if (!m && $('#keep').checked) { m = { id: C.uid(), name: n, code: '', note: '', usual: {}, pkgs: [] }; st.members.push(m); save(); render(); } ptSheet(null, { mid: m ? m.id : '', name: m ? m.name : n }); }
+    }); $('#nm').focus();
+  }
+  function saleSheet(entry) {
+    const hrsOpts = Object.keys(st.cfg.prices).map(Number).sort((a, b) => a - b), H0 = hrsOpts.length ? hrsOpts : [10, 20, 30, 50, 75, 100];
+    const s = entry ? { mid: entry.mid, name: entry.name, tier: entry.tier, hrs: entry.hrs, final: entry.final } : { mid: '', name: '', tier: C.TIERS[0], hrs: H0.includes(30) ? 30 : H0[0], final: null };
+    const list = () => C.n((st.cfg.prices[s.hrs] || [])[C.TIERS.indexOf(s.tier)]), old = entry && !entry.pkgId, pk = entry && pkgOf(entry.pkgId);
+    let exp = pk ? pk.expires : '';
+    const keep = () => { s.mid = val('who'); s.name = val('new'); exp = val('exp'); };
+    const draw = () => {
+      const p = s.final != null ? s.final : list();
+      sheet(`<h3>${entry ? 'แก้ยอดขาย' : 'เพิ่มยอดขาย'}</h3><label>ขายให้<select id="who"><option value="">ชื่อใหม่ / อื่นๆ</option>${st.members.slice().sort((a, b) => a.name.localeCompare(b.name)).map(m => `<option value="${m.id}"${m.id === s.mid ? ' selected' : ''}>${esc(m.name)}</option>`).join('')}</select></label><div id="nw"${s.mid ? ' hidden' : ''}>${fld('new', 'ชื่อ', s.mid ? '' : s.name, 'autocomplete="off" maxlength="40"')}</div>` +
+        `<label>แพ็กเกจ</label>${seg('tier', C.TIERS.map(t => [t, t]), s.tier)}<label>จำนวนครั้ง</label>${seg('hrs', [...new Set([...H0, s.hrs])].map(h => [h, h]), s.hrs)}${nf('fin', 'ราคาที่ขายจริง (บาท)' + (list() ? ' · ราคาตั้ง ' + C.fmt(list()) : ''), p ? C.fmt(p) : '')}` +
+        (old ? '' : fld('exp', 'วันหมดอายุแพ็กเกจ (ใส่ทีหลังได้)', exp, 'type="date"')) + `<p class="mut" style="margin-top:8px">${old ? 'แพ็กเกจของรายการนี้แก้ที่หน้าเมมเบอร์' : 'แพ็กเกจจะเพิ่มให้เมมเบอร์อัตโนมัติ'}</p>${ok}${entry ? '<button class="btn del" data-s="del">ลบยอดขาย</button>' : cancel}`, {
+        tier: v => { keep(); s.tier = v; s.final = null; draw(); }, hrs: v => { keep(); s.hrs = Number(v); s.final = null; draw(); },
+        ok: () => {
+          keep(); let m = mem(s.mid); const n = m ? m.name : s.name, f = num('fin');
+          if (!n) return err('เลือกหรือใส่ชื่อก่อน'); if (!f) return err('ใส่ราคาที่ขายจริงก่อน');
+          m = m || st.members.find(x => x.name.toLowerCase() === n.toLowerCase());
+          if (pk && C.used(st, pk.id) > 0 && (!m || !m.pkgs.includes(pk))) return err('แพ็กเกจนี้เริ่มใช้แล้ว เปลี่ยนชื่อผู้ซื้อไม่ได้');
+          if (!m) { m = { id: C.uid(), name: n, code: '', note: '', usual: {}, pkgs: [] }; st.members.push(m); }
+          const r = { id: entry ? entry.id : C.uid(), mid: m.id, name: m.name, tier: s.tier, hrs: s.hrs, final: f, pkgId: '' };
+          if (!old) { const p = pk || { id: C.uid(), left0: s.hrs }; st.members.forEach(x => { x.pkgs = x.pkgs.filter(y => y !== p); }); if (pk && entry.hrs !== s.hrs) p.left0 += s.hrs - entry.hrs; p.name = s.tier + ' ' + s.hrs; p.total = s.hrs; p.expires = exp; m.pkgs.push(p); r.pkgId = p.id; }
+          const L = D().sold; if (entry) L[L.indexOf(entry)] = r; else L.push(r); done('บันทึกยอดขายแล้ว');
+        },
+        del: () => { const L = D().sold; L.splice(L.indexOf(entry), 1); let t = 'ลบแล้ว'; if (pk) { if (C.used(st, pk.id)) t = 'ลบยอดขายแล้ว แต่เก็บแพ็กเกจไว้เพราะเริ่มใช้แล้ว'; else st.members.forEach(x => { x.pkgs = x.pkgs.filter(y => y !== pk); }); } done(t); }
+      });
+      $('#who').onchange = e => { $('#nw').hidden = !!e.target.value; };
+      $('#fin').oninput = e => { s.final = C.n(e.target.value); };
+    };
+    draw();
+  }
+  function memSheet(id) {
+    const m = mem(id);
+    if (!m) return sheet(`<h3>เพิ่มเมมเบอร์</h3>${fld('nm', 'ชื่อ', '', 'autocomplete="off" maxlength="40"')}${fld('cd', 'รหัสสมาชิก (ถ้ามี)', '', 'autocomplete="off" maxlength="30"')}${ok}${cancel}`, { ok: () => { const n = val('nm'); if (!n) return err('ใส่ชื่อก่อน'); if (st.members.some(x => x.name.toLowerCase() === n.toLowerCase())) return err('มีชื่อนี้แล้ว'); const x = { id: C.uid(), name: n, code: val('cd'), note: '', usual: {}, pkgs: [] }; st.members.push(x); save(); render(); memSheet(x.id); } });
+    const hist = Object.keys(st.days).sort().reverse().flatMap(d => st.days[d].pt.filter(p => p.mid === m.id).map(p => dm(d) + ' ' + p.kind)).slice(0, 6);
+    sheet(`<h3>${esc(m.name)}</h3>${m.pkgs.map(p => `<button class="box" data-s="pkg" data-v="${p.id}"><span class="row"><span><b>${esc(p.name)}</b><br><span class="mut">${p.expires ? 'หมดอายุ ' + dmy(p.expires) : 'ยังไม่ใส่วันหมดอายุ'}</span></span><span><b style="font-size:19px">${C.fmt(C.left(st, p))}</b><span class="mut"> / ${C.fmt(p.total)} ชม.</span></span></span></button>`).join('') || '<p class="mut">ยังไม่มีแพ็กเกจ</p>'}<button class="c add wide" data-s="pkg" data-v="">+ เพิ่มแพ็กเกจ (ไม่นับเป็นยอดขาย)</button>` +
+      (hist.length ? `<p class="mut" style="margin-top:10px">สอนล่าสุด: ${hist.join(' · ')}</p>` : '') + `<div class="g2">${fld('nm', 'ชื่อ', m.name, 'maxlength="40"')}${fld('cd', 'รหัสสมาชิก', m.code, 'maxlength="30"')}</div>${fld('nt', 'โน้ต', m.note, 'maxlength="200"')}${ok}<button class="btn" data-s="x">ปิด</button><button class="btn del" data-s="del">ลบเมมเบอร์</button>`, {
+      pkg: v => pkgSheet(m, v), ok: () => { const n = val('nm'); if (!n) return err('ใส่ชื่อก่อน'); if (st.members.some(x => x !== m && x.name.toLowerCase() === n.toLowerCase())) return err('มีชื่อนี้แล้ว'); m.name = n; m.code = val('cd'); m.note = val('nt'); for (const d in st.days) for (const p of [...st.days[d].pt, ...st.days[d].tmr.pt, ...st.days[d].sold]) if (p.mid === m.id) p.name = n; done('บันทึกแล้ว'); },
+      del: () => ask('ลบ ' + m.name + '?', 'ชั่วโมงคงเหลือและแพ็กเกจจะหายไป ส่วนรายงานที่เคยบันทึกยังอยู่', 'ลบ', () => { st.members = st.members.filter(x => x !== m); done('ลบแล้ว'); }, () => memSheet(m.id))
+    });
+  }
+  function pkgSheet(m, id) {
+    const p = m.pkgs.find(x => x.id === id);
+    sheet(`<h3>${p ? 'แก้แพ็กเกจ' : 'เพิ่มแพ็กเกจ'} · ${esc(m.name)}</h3>${fld('pn', 'ชื่อแพ็กเกจ', p ? p.name : 'Value 10', 'maxlength="40"')}<div class="g2">${nf('pt', 'ชั่วโมงทั้งหมด', p ? p.total : 10)}${fld('pl', 'เหลือตอนนี้', p ? C.left(st, p) : 10, 'type="text" inputmode="decimal"')}</div>${fld('pe', 'วันหมดอายุ', p ? p.expires : '', 'type="date"')}${ok}<button class="btn" data-s="back">ย้อนกลับ</button>${p ? '<button class="btn del" data-s="del">ลบแพ็กเกจ</button>' : ''}`, {
+      ok: () => { const n = val('pn'), t = num('pt'), l = num('pl'); if (!n || !t) return err('ใส่ชื่อและชั่วโมงทั้งหมดก่อน'); if (l > t) return err('ชั่วโมงที่เหลือมากกว่าทั้งหมด'); const x = p || { id: C.uid() }; x.name = n; x.total = t; x.left0 = l + C.used(st, x.id); x.expires = val('pe'); if (!p) m.pkgs.push(x); save(); render(); memSheet(m.id); },
+      back: () => memSheet(m.id), del: () => ask('ลบแพ็กเกจ ' + p.name + '?', 'เหลืออยู่ ' + C.fmt(C.left(st, p)) + ' ชม.', 'ลบ', () => { m.pkgs = m.pkgs.filter(x => x !== p); for (const d in st.days) { st.days[d].pt.forEach(e => { if (e.pkgId === p.id) { e.pkgId = ''; e.old = true; } }); st.days[d].sold.forEach(e => { if (e.pkgId === p.id) e.pkgId = ''; }); } save(); render(); memSheet(m.id); }, () => pkgSheet(m, id))
+    });
+  }
+  const ask = (t, s, y, yes, no) => sheet(`<h3>${esc(t)}</h3><p class="mut">${esc(s)}</p><button class="btn pri" data-s="y">${esc(y)}</button><button class="btn" data-s="n">ยกเลิก</button>`, { y: yes, n: no || close });
+  function bgSheet(mo) {
+    const m = st.months[mo] || {}, o = m.offset || {}, prev = Object.keys(st.months).filter(k => k < mo).sort().pop(), cls = m.cls || (prev && st.months[prev].cls) || st.cfg.classTarget || '';
+    sheet(`<h3>BG และเป้า ${mName(mo)}</h3><p class="mut">ตัวเลขตามฟอร์ม เช่น 119 (124,355)</p><div class="g2">${nf('ch', 'Con BG · ชั่วโมง', m.conH && C.fmt(m.conH))}${nf('cb', 'Con BG · บาท', m.conB && C.fmt(m.conB))}${nf('sh', 'Sold BG · ชั่วโมง', m.soldH && C.fmt(m.soldH))}${nf('sb', 'Sold BG · บาท', m.soldB && C.fmt(m.soldB))}</div>${nf('cl', 'เป้าคลาสต่อเดือน', cls)}` +
+      `<details${m.offset ? ' open' : ''}><summary class="lk" style="padding:12px 0 0">ยอดยกมา (ถ้าเริ่มใช้กลางเดือน)</summary><p class="mut">ยอดของเดือนนี้ก่อนวันแรกที่บันทึกในแอพ</p><div class="g3">${nf('oc', 'Con', o.con)}${nf('o5', 'ในนั้นเป็น 5ST', o.five)}${nf('or', 'RA', o.ra)}${nf('ok1', 'คลาส', o.cls)}${nf('os', 'Sold (บาท)', o.sold && C.fmt(o.sold))}${nf('om', 'ค่าคอม', o.comm && C.fmt(o.comm))}</div><div class="g3">${[0, 1, 2].map(i => nf('of' + i, 'BF' + (i + 1), (o.bf || [])[i])).join('')}${[0, 1].map(i => nf('og' + i, 'BS' + (i + 1), (o.bs || [])[i])).join('')}</div></details>${ok}${cancel}`, {
+      ok: () => { const r = { conH: num('ch'), conB: num('cb'), soldH: num('sh'), soldB: num('sb'), cls: num('cl') }, f = { con: num('oc'), five: num('o5'), ra: num('or'), cls: num('ok1'), sold: num('os'), comm: num('om'), bf: [0, 1, 2].map(i => num('of' + i)), bs: [0, 1].map(i => num('og' + i)) }; if (Object.values(f).flat().some(Boolean)) r.offset = f; st.months[mo] = r; done('บันทึกแล้ว'); }
+    });
+  }
+  function setSheet() {
+    const c = st.cfg, h = [...new Set([...Object.keys(c.prices), ...Object.keys(c.commission)])].map(Number).sort((a, b) => a - b), big = st.lastBackup ? 'สำรองล่าสุด ' + dm(C.iso(new Date(st.lastBackup))) : 'ยังไม่เคยสำรอง';
+    sheet(`<h3>ตั้งค่า</h3><div class="box"><b>ข้อมูลอยู่ในเครื่องนี้เท่านั้น</b><p class="mut">${big} · ควรสำรองสัปดาห์ละครั้ง</p><button class="btn pri" data-s="exp">สำรองเป็นไฟล์</button><button class="btn" data-s="file">กู้คืน / นำเข้าไฟล์</button>${poHere() ? '<button class="btn" data-s="po">ดึงจาก Pixel Office ในเครื่องนี้</button>' : ''}</div>` +
+      `<details><summary class="lk" style="padding:12px 0">กะและวันหยุดประจำ</summary>${DOW.map((d, i) => { const w = c.week[i] || {}; return `<div class="g2" style="align-items:end">${fld('w' + i, d, w.text || '', 'placeholder="เช่น F 10:00–19:00" maxlength="30"')}<label class="ck"><input type="checkbox" id="wo${i}"${w.off ? ' checked' : ''}> หยุด</label></div>`; }).join('')}</details>` +
+      `<details><summary class="lk" style="padding:12px 0">ค่าตอบแทน</summary><div class="g3">${nf('r1', 'PT / ชม.', c.rate.pt)}${nf('r2', '5ST / ชม.', c.rate.fivestar)}${nf('r3', 'BF3 / ชม.', c.rate.bf3)}</div>${nf('r4', 'เพิ่ม/หักต่อคลาส เมื่อเกิน/ขาดเป้า', c.classAdj)}</details>` +
+      `<details><summary class="lk" style="padding:12px 0">ราคาแพ็กเกจและค่าคอม</summary>${(h.length ? h : [10, 20, 30, 50, 75, 100]).map(k => `<h2>${k} ครั้ง</h2><div class="g2">${C.TIERS.map((t, i) => nf('p' + k + '_' + i, t, (c.prices[k] || [])[i] && C.fmt(c.prices[k][i]))).join('')}${nf('k' + k, 'ค่าคอม', c.commission[k])}</div>`).join('')}</details>${ok}<button class="btn" data-s="x">ปิด</button><p class="mut" style="text-align:center;margin-top:10px">เวอร์ชัน ${VER}</p>`, {
+      exp: doExport, file: pickFile, po: importHere,
+      ok: () => { DOW.forEach((_, i) => { c.week[i] = { text: val('w' + i), off: $('#wo' + i).checked }; }); c.rate = { pt: num('r1'), fivestar: num('r2'), bf3: num('r3') }; c.classAdj = num('r4'); (h.length ? h : [10, 20, 30, 50, 75, 100]).forEach(k => { c.prices[k] = [0, 1, 2].map(i => num('p' + k + '_' + i)); c.commission[k] = num('k' + k); }); done('บันทึกแล้ว'); }
+    });
+  }
+
+  // ---------- สำรอง / นำเข้า ----------
+  async function doExport() {
+    const at = new Date().toISOString(), name = 'fluke-report-' + today() + '.json', blob = new Blob([JSON.stringify(Object.assign({}, st, { lastBackup: at }))], { type: 'application/json' });
+    const file = typeof File === 'function' ? new File([blob], name, { type: 'application/json' }) : null;
+    if (file && navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file] }); } catch (e) { if (e.name === 'AbortError') return; return dl(); } } else dl();
+    function dl() { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); fin(); }
+    function fin() { st.lastBackup = at; save(); toast('สำรองแล้ว เก็บไฟล์ไว้ในที่ปลอดภัย'); }
+    if (file && navigator.canShare && navigator.canShare({ files: [file] })) fin();
+  }
+  function pickFile() {
+    const i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json'; i.id = 'file'; i.hidden = true; const o = $('#file'); if (o) o.remove(); document.body.appendChild(i);
+    i.onchange = async () => { const f = i.files[0]; i.remove(); if (!f) return; let d; try { d = JSON.parse(await f.text()); } catch (e) { return toast('ไฟล์นี้อ่านไม่ได้'); }
+      if (d && d.kind === 'pixel-office' && d.local) return offer(C.fromPixel(d.local, today()));
+      const r = C.restore(d); if (!r) return toast('ไม่ใช่ไฟล์ของแอพนี้หรือ Pixel Office'); offer({ st: r, info: { members: r.members.length, days: Object.keys(r.days).length, last: Object.keys(r.days).sort().pop() || '', unsent: 0 } }); };
+    i.click();
+  }
+  function importHere() { const l = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('po_')) l[k] = localStorage.getItem(k); } offer(C.fromPixel(l, today())); }
+  function offer({ st: s, info }) {
+    if (!info.members && !info.days) return toast('ไม่พบข้อมูลในไฟล์นี้');
+    const has = st.members.length || Object.keys(st.days).length;
+    ask('นำเข้าข้อมูลนี้?', `เมมเบอร์ ${info.members} คน · บันทึก ${info.days} วัน${info.last ? ' ถึง ' + dmy(info.last) : ''}${info.unsent ? ' · มี ' + info.unsent + ' วันที่ยังไม่ส่ง ให้ตรวจอีกครั้ง' : ''}${has ? ' · จะแทนที่ข้อมูลที่มีอยู่ในแอพนี้' : ''}`, 'นำเข้า', () => {
+      try { if (has) localStorage.setItem(PREV, JSON.stringify(st)); } catch (e) { return toast('พื้นที่ในเครื่องไม่พอ ยังไม่ได้นำเข้า'); }
+      const old = st; st = s; if (!save()) { st = old; return; } close(); render(); toast('นำเข้าแล้ว');
+    });
+  }
+
+  // ---------- ส่ง ----------
+  function sent() { const x = D(); x.sentAt = new Date().toISOString(); x.sentText = C.fluke(st, date); delete x.off; save(); render(); }
+  async function share() {
+    const text = C.fluke(st, date);
+    if (navigator.share) { try { await navigator.share({ text }); } catch (e) { if (e.name !== 'AbortError') toast('แชร์ไม่ได้ ใช้ปุ่มคัดลอกแทน'); return; } }
+    else window.open('https://line.me/R/share?text=' + encodeURIComponent(text), '_blank', 'noopener');
+    sent();
+  }
+  async function copy() {
+    const text = C.fluke(st, date); let good = false;
+    try { await navigator.clipboard.writeText(text); good = true; } catch (e) { const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); try { good = document.execCommand('copy'); } catch (e2) { /* ไม่รองรับ */ } t.remove(); }
+    if (good) { sent(); toast('คัดลอกแล้ว วางใน LINE ได้เลย'); } else toast('คัดลอกไม่ได้ กดค้างที่ข้อความแทน');
+  }
+
+  const A = {
+    tab: v => { tab = +v; if (!tab) scope = 'today'; if (tab === 2) month = C.ym(today()); showInc = false; render(); $('#view').scrollTop = 0; }, scope: v => { scope = v; render(); },
+    pt: v => { const p = box().pt.find(x => x.id === v); ptSheet(p, p); }, ptnew: v => ptSheet(null, { mid: v, name: mem(v).name }), name: nameSheet,
+    cls: v => { const c = box().cls.find(x => x.id === v); clsSheet(c, c.type); }, clsnew: v => clsSheet(null, v),
+    bump: v => { const [k, i, d] = v.split(','); D()[k][i] = Math.max(0, D()[k][i] + Number(d)); save(); render(); },
+    sale: v => saleSheet(D().sold.find(s => s.id === v)), mem: memSheet, bg: () => bgSheet(month), set: setSheet, inc: () => { showInc = !showInc; render(); }, share, copy, file: pickFile, pohere: importHere,
+    pull: () => { const p = C.day(st, C.add(date, -1)).tmr, x = D(); p.pt.forEach(e => { const m = mem(e.mid); x.pt.push({ id: C.uid(), mid: e.mid, name: e.name, kind: e.kind, time: e.time, pkgId: (C.pickPkg(st, m, e.kind, date) || {}).id || '' }); }); p.cls.forEach(e => x.cls.push({ id: C.uid(), type: e.type, time: e.time })); save(); render(); toast('ใส่ให้แล้ว ใครไม่ได้มาให้แตะแล้วเอาออก'); },
+    fix: v => { if (v === 'bg') return bgSheet(C.ym(date)); tab = 0; const x = C.day(st, date); scope = v === 'time' && ![...x.pt, ...x.cls].some(p => !p.time) ? 'tmr' : 'today'; render(); },
+    unsent: () => { const x = D(); delete x.sentAt; delete x.sentText; save(); render(); }, off: v => { st.days[v] = Object.assign(C.emptyDay(), st.days[v], { off: true }); save(); render(); }, open: v => { date = v; scope = 'today'; tab = 0; render(); $('#view').scrollTop = 0; }
+  };
+  $('#app').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) A[b.dataset.a](b.dataset.v); });
+  $('#scrim').addEventListener('click', e => { if (e.target.id === 'scrim') return close(); const b = e.target.closest('[data-s]'); if (!b) return; if (b.dataset.s === 'x') return close(); if (H[b.dataset.s]) H[b.dataset.s](b.dataset.v); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  $('#app').addEventListener('change', e => {
+    if (e.target.id === 'date' && C.isDate(e.target.value)) { date = e.target.value > today() ? today() : e.target.value; scope = 'today'; render(); }
+    if (e.target.id === 'month' && /^\d{4}-\d{2}$/.test(e.target.value)) { month = e.target.value > C.ym(today()) ? C.ym(today()) : e.target.value; render(); }
+  });
+  $('#app').addEventListener('input', e => { if (e.target.id === 'q') { q = e.target.value; $('#ml').innerHTML = memList(); } });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { showInc = false; return; } const t = today(); if (t !== dayWas) { if (date === dayWas) { date = t; scope = 'today'; } month = C.ym(t); dayWas = t; } if (!$('#scrim').classList.contains('open')) render(); });
+  // เปิดไว้สองหน้าต่าง: ใช้ข้อมูลล่าสุด ไม่เขียนทับกัน
+  window.addEventListener('storage', e => { if (e.key === KEY && e.newValue) { try { const s = C.restore(JSON.parse(e.newValue)); if (s) { st = s; close(); render(); } } catch (x) { /* ข้าม */ } } });
+  render();
+  if (broken) toast('เปิดข้อมูลเดิมไม่ได้ เก็บสำเนาไว้แล้ว ให้กู้คืนจากไฟล์สำรอง');
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+})();

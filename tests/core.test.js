@@ -1,0 +1,42 @@
+const C=require('../js/core.js'),A=require('assert');let k=0;const T=(n,f)=>{f();k++;console.log('ok',n)};
+const po={po_clients:JSON.stringify({list:[{name:'Anna T.',code:'1',usual:{1:'9:00'},pkgs:[{name:'Value 50',left:18,expires:'2027-02-19'}]},{name:'Mint R.',pkgs:[{name:'5ST',left:1,expires:''},{name:'Value 30',left:30,expires:'2027-03-01'}]},{name:'Old <b>',pkgs:[{name:'Value 10',left:3,expires:'2026-11-01'},{name:'Value 20',left:20,expires:'2027-01-01'}]}],prices:{30:[300,400,500]},usualClass:{1:{LMP:'09:15'}}}),
+po_pay:JSON.stringify({rate:{pt:400,fivestar:300,bf3:300},classTarget:16,classAdj:250,commission:{30:2000}}),
+po_months:JSON.stringify({'2026-11':{bgCon:'119 (124,355)',bgSold:'112 (119,840)',targets:{classtotal:16,ptcond:119,ptsold:119840},offset:{con:61,fivestar:2,ra:3,sold:129050,comm:4455,cls:{BP:4,EM:2,LMP:3,RPM:1}}}}),
+po_days:JSON.stringify({'2026-11-28':d(3,1),'2026-11-29':d(1,2),'2026-11-30':d(3,0),'2026-12-01':d(4,0)}),
+'po_report_2026-12-02':JSON.stringify({today:{pt:[{name:'Anna T.',kind:'PT',time:'9:00'},{name:'Mint R.',kind:'5ST',time:'10:00',charged:{pkg:'5ST',from:2,to:1}}],cls:[],bf:[0,1,0],bs:[0,0],sold:[],other:[]},tmr:{pt:[{name:'Anna T.',kind:'PT',time:'9:00'},{name:'X',kind:'RA',time:'10:00'}],cls:[]}}),'po_report_2026-12-09':JSON.stringify({today:{pt:[{name:'Anna T.'}]}})};
+function d(c,r){return{pt:[...Array(c)].map((_,i)=>({name:i?'Mint R.':'Anna T.',kind:'PT',time:'9:00'})).concat([...Array(r)].map(()=>({name:'Dao',kind:'RA',time:'11:00'}))),cls:[{type:'BP (BodyPump)',time:'20:15'}],bf:[0,0,0],bs:[0,0],sold:[],other:[]}}
+const {st,info}=C.fromPixel(po,'2026-12-02');
+T('MTD พ.ย. = 68 / RA 6 และ ธ.ค. เริ่มใหม่เป็น 4',()=>{let t=C.totals(st,'2026-11','2026-11-30');A.deepEqual([t.con,t.ra,t.sold],[68,6,129050]);t=C.totals(st,'2026-12','2026-12-01');A.deepEqual([t.con,t.ra,t.sold],[4,0,0])});
+T('ส่งย้อนหลังนับถึงวันนั้นเท่านั้น',()=>A.equal(C.totals(st,'2026-11','2026-11-29').con,65));
+T('นำเข้า: วันเก่าไม่หักซ้ำ วันค้างหักเฉพาะที่ยังไม่หัก ไม่เอาวันอนาคต',()=>{A.equal(C.left(st,st.members[0].pkgs[0]),17);A.equal(C.left(st,st.members[1].pkgs[0]),1);A.deepEqual(info,{members:3,days:5,last:'2026-12-02',unsent:1});A.equal(st.days['2026-11-28'].cls[0].type,'BP');A.equal(st.members[1].pkgs[0].total,5)});
+T('ฟอร์มตรงกับของเดิมทุกตัวอักษร',()=>A.equal(C.fluke(st,'2026-11-29'),`29/11/2026
+
+Fluke
+
+Con BG : 119 (124,355)
+Con today : 1
+BF : 0/0/0
+BS : 0/0
+RA : 2
+
+MTD Con : 65
+BF : 0/0/0
+BS : 0/0
+RA : 6
+
+————————————————
+
+Sold BG : 112 (119,840)
+Sold today : 
+MTD : 129,050
+
+Booking tomorrow : 0`));
+T('BG เดือนใหม่ไม่ยืมของเดือนเก่า + Booking ไม่นับ RA',()=>{const f=C.fluke(st,'2026-12-02');A.match(f,/Con BG : \nCon today : 2\nBF : 0\/1\/0/);A.match(f,/Booking tomorrow : 1$/);A.ok(C.check(st,'2026-12-02').some(w=>w.k==='bg'))});
+T('เลือกแพ็กเกจ',()=>{A.equal(C.pickPkg(st,st.members[1],'5ST','2026-12-02').name,'5ST');A.equal(C.pickPkg(st,st.members[1],'PT','2026-12-02').name,'Value 30');A.equal(C.pickPkg(st,st.members[2],'PT','2026-12-02').name,'Value 20');A.equal(C.pickPkg(st,st.members[0],'RA','2026-12-02'),null)});
+T('ลบรายการแล้วชั่วโมงกลับมา',()=>{const s=JSON.parse(JSON.stringify(st));s.days['2026-12-02'].pt.shift();A.equal(C.left(s,s.members[0].pkgs[0]),18)});
+T('คลาสขาด: ระหว่างเดือนไม่หัก สิ้นเดือนหัก',()=>{const s=JSON.parse(JSON.stringify(st));s.months['2026-12']={cls:16};let i=C.income(s,'2026-12','2026-12-20');A.deepEqual([i.cls,i.pending],[0,3750]);i=C.income(s,'2026-12','2026-12-31');A.deepEqual([i.cls,i.pending],[-3750,0])});
+T('รายได้: 5ST คิดเรตของตัวเอง',()=>{const i=C.income(st,'2026-12','2026-12-20');A.equal(i.teach,5*400+300)});
+T('วันค้างส่ง: ข้ามวันหยุดและวันที่ส่งแล้ว',()=>{const s=JSON.parse(JSON.stringify(st));s.cfg.week={4:{off:true}};A.deepEqual(C.pending(s,'2026-12-05'),['2026-12-04','2026-12-02'])});
+T('ภาพรวม: วันทำงานที่เหลือและเส้นสะสม',()=>{const s=JSON.parse(JSON.stringify(st));s.cfg.week={4:{off:true},5:{off:true}};s.months['2026-12']={conH:119};const o=C.overview(s,'2026-12','2026-12-23');A.equal(o.work,5);A.equal(o.line.length,24);A.equal(o.line[23],6);A.equal(o.con.rem,113)});
+T('สำรอง/กู้คืนไปกลับเท่าเดิม และปฏิเสธไฟล์อื่น',()=>{A.deepEqual(C.restore(JSON.parse(JSON.stringify(st))),JSON.parse(JSON.stringify(st)));A.equal(C.restore({a:1}),null);A.equal(C.restore(null),null)});
+console.log(k+' ผ่าน');
