@@ -93,14 +93,16 @@
   // เติมค่าตั้งค่าที่ยังว่างเท่านั้น ไม่ทับของเดิม ไม่แตะยอดและรายงาน
   function mergeSettings(st, o) {
     if (!o || o.kind !== 'fluke-settings' || o.ver !== 1 || !o.cfg) return null;
-    const s = JSON.parse(JSON.stringify(st)), c = s.cfg, f = o.cfg, src = restore({ kind: 'fluke-report', ver: 1, members: arr(o.members), days: {} });
+    const s = JSON.parse(JSON.stringify(st)), c = s.cfg, f = o.cfg, members = arr(o.members).map(m => Array.isArray(m) ? { name: m[0], code: m[1], usual: m[2], pkgs: arr(m[3]).map(p => ({ name: p[0], total: p[1], left0: p[2], expires: p[3] })) } : m).filter(m => m && m.name).map(m => ({
+      id: str(m.id) || uid(), name: str(m.name), code: str(m.code), note: str(m.note), usual: Object.fromEntries(Object.entries(m.usual || {}).map(([k, v]) => [k, time(v)])),
+      pkgs: arr(m.pkgs).map(p => ({ id: str(p.id) || uid(), name: str(p.name), total: n(p.total), left0: n(p.left0), expires: isDate(p.expires) ? p.expires : '' })) }));
     for (const k of ['pt', 'fivestar', 'bf3']) if (!n(c.rate[k])) c.rate[k] = n((f.rate || {})[k]);
     if (!n(c.classAdj)) c.classAdj = n(f.classAdj);
     for (const h in f.commission || {}) if (/^\d+$/.test(h) && !n(c.commission[h])) c.commission[h] = n(f.commission[h]);
     for (const h in f.prices || {}) if (/^\d+$/.test(h) && !(c.prices[h] || []).some(n)) c.prices[h] = three(f.prices[h], 3);
     if (!Object.keys(c.usualClass).length) c.usualClass = f.usualClass || {};
     if (!Object.values(c.week).some(w => w.off || w.text)) c.week = f.week || {};
-    const addM = !s.members.length; if (addM) s.members = src.members;
+    const addM = !s.members.length; if (addM) s.members = members;
     return { st: s, members: addM ? s.members.length : 0 };
   }
 

@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  const VER = '1.2.0', KEY = 'fr_v1', PREV = 'fr_prev', C = Core, $ = s => document.querySelector(s);
+  const VER = '1.3.0', KEY = 'fr_v1', PREV = 'fr_prev', C = Core, $ = s => document.querySelector(s);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const MON = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'], DOW = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัส', 'ศุกร์', 'เสาร์'];
   const today = () => C.iso(new Date()), dow = d => C.parse(d).getDay();
@@ -66,7 +66,8 @@
     const meter = (n, g, txt, extra) => `<div style="margin-top:9px"><div class="row"><b>${n}</b><span class="mut">${txt}</span></div>${g.target ? `<div class="m"><i style="width:${Math.min(100, g.pct)}%"></i>${o.cur ? `<u style="left:${o.dayNo / o.N * 100}%"></u>` : ''}</div><div class="mut">${Math.round(g.pct)}% · ${extra}</div>` : '<div class="mut">ยังไม่ได้ตั้งเป้า</div>'}</div>`;
     return `<div class="box"><div class="row"><b>ชั่วโมงสอนสะสม (Con)</b>${tag}</div>${chart(o)}</div>` +
       `<div class="box">${meter('ยอดขาย', o.sold, '฿' + C.fmt(o.sold.done) + (o.sold.target ? ' / ' + C.fmt(o.sold.target) : ''), !o.sold.rem ? 'ครบเป้าแล้ว' : !o.cur ? 'ไม่ครบเป้า' : (o.sold.gap >= 0 ? 'เร็วกว่าแผน' : 'ช้ากว่าแผน') + ' (ขีดดำ = แผนถึงวันนี้)')}${meter('คลาส', o.cls, C.fmt(o.cls.done) + (o.cls.target ? ' / ' + C.fmt(o.cls.target) : ''), o.cls.rem ? 'ขาดอีก ' + C.fmt(o.cls.rem) + ' คลาส' : 'ครบแล้ว')}<button class="lk" style="padding:0;margin-top:4px" data-a="bg">ตั้ง BG และเป้าของเดือน</button></div>` +
-      `<button class="box" data-a="inc" aria-expanded="${showInc}"><span class="row"><span><span class="mut">รายได้โดยประมาณ</span><br><b class="big">${showInc ? '฿' + C.fmt(Math.round(inc.total)) : '••••••'}</b></span><span class="mut" style="text-align:right">${showInc ? 'สอน ' + C.fmt(Math.round(inc.teach)) + '<br>ค่าคอม ' + (inc.est ? '~' : '') + C.fmt(Math.round(inc.comm)) + (inc.cls ? '<br>คลาส ' + C.fmt(inc.cls) : '') : 'แตะเพื่อดู'}</span></span>${showInc && inc.noRate ? '<span class="tag w" style="white-space:normal">! ยังไม่ได้ใส่เรตค่าสอน ใส่ได้ที่ ตั้งค่า → ค่าตอบแทน</span>' : ''}${showInc && inc.est ? '<span class="mut" style="display:block">ค่าคอมประมาณจาก Sold · ใส่ยอดจริงได้ที่ ตั้ง BG → ยอดยกมา</span>' : ''}${showInc && inc.pending ? `<span class="mut">ถ้าคลาสไม่ครบตอนสิ้นเดือน จะถูกหัก ฿${C.fmt(inc.pending)} (ยังไม่รวม)</span>` : ''}</button>` +
+      `<button class="box" data-a="inc" aria-expanded="${showInc}"><span class="row"><span><span class="mut">รายได้โดยประมาณ</span><br><b class="big">${showInc ? '฿' + C.fmt(Math.round(inc.total)) : '••••••'}</b></span><span class="mut" style="text-align:right">${showInc ? 'สอน ' + C.fmt(Math.round(inc.teach)) + '<br>ค่าคอม ' + (inc.est ? '~' : '') + C.fmt(Math.round(inc.comm)) + (inc.cls ? '<br>คลาส ' + C.fmt(inc.cls) : '') : 'แตะเพื่อดู'}</span></span>${showInc && inc.est ? '<span class="mut" style="display:block">ค่าคอมประมาณจาก Sold · ใส่ยอดจริงได้ที่ ตั้ง BG → ยอดยกมา</span>' : ''}${showInc && inc.pending ? `<span class="mut">ถ้าคลาสไม่ครบตอนสิ้นเดือน จะถูกหัก ฿${C.fmt(inc.pending)} (ยังไม่รวม)</span>` : ''}</button>` +
+      (inc.noRate ? '<button class="box warn" style="margin-top:8px" data-a="paste"><span class="row"><span>! ยังไม่มีเรตค่าสอน รายได้จึงยังไม่ขึ้น</span><b>วางข้อมูล</b></span></button>' : '') +
       (o.cur && !Object.values(st.cfg.week).some(w => w.off) ? '<button class="box warn" style="margin-top:8px" data-a="set"><span class="row"><span>! ยังไม่ได้ตั้งวันหยุดประจำ วันทำงานที่เหลือจึงนับทุกวัน</span><b>ตั้ง</b></span></button>' : '') +
       (o.todo.length ? `<h2>ควรทำต่อ</h2><div class="box"><ul>${o.todo.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>` : '') +
       (pd.length ? `<h2>งานค้าง <span>${pd.length} วันยังไม่ได้ส่งรายงาน</span></h2>${pd.slice(0, 5).map(d => `<div class="box row" style="padding:3px 8px 3px 14px"><span>${dm(d)}</span><span>${C.hasWork(st.days[d]) ? '' : `<button class="lk mut" data-a="off" data-v="${d}">ลา/หยุด</button>`}<button class="lk" data-a="open" data-v="${d}">เปิด</button></span></div>`).join('')}` : '') +
@@ -184,12 +185,12 @@
   }
   function setSheet() {
     const c = st.cfg, h = [...new Set([...Object.keys(c.prices), ...Object.keys(c.commission)])].map(Number).sort((a, b) => a - b), big = st.lastBackup ? 'สำรองล่าสุด ' + dm(C.iso(new Date(st.lastBackup))) : 'ยังไม่เคยสำรอง';
-    sheet(`<h3>ตั้งค่า</h3><div class="box"><b>ข้อมูลอยู่ในเครื่องนี้เท่านั้น</b><p class="mut">${big} · ควรสำรองสัปดาห์ละครั้ง</p><button class="btn pri" data-s="exp">สำรองเป็นไฟล์</button><button class="btn" data-s="file">กู้คืน / นำเข้าไฟล์</button>${poHere() ? '<button class="btn" data-s="po">ดึงจาก Pixel Office ในเครื่องนี้</button>' : ''}</div>` +
+    sheet(`<h3>ตั้งค่า</h3><div class="box"><b>ข้อมูลอยู่ในเครื่องนี้เท่านั้น</b><p class="mut">${big} · ควรสำรองสัปดาห์ละครั้ง</p><button class="btn pri" data-s="exp">สำรองเป็นไฟล์</button><button class="btn" data-s="paste">วางข้อมูล</button><button class="btn" data-s="file">กู้คืน / นำเข้าไฟล์</button>${poHere() ? '<button class="btn" data-s="po">ดึงจาก Pixel Office ในเครื่องนี้</button>' : ''}</div>` +
       `<details><summary class="lk" style="padding:12px 0">กะและวันหยุดประจำ</summary>${DOW.map((d, i) => { const w = c.week[i] || {}; return `<div class="g2" style="align-items:end">${fld('w' + i, d, w.text || '', 'placeholder="เช่น F 10:00–19:00" maxlength="30"')}<label class="ck"><input type="checkbox" id="wo${i}"${w.off ? ' checked' : ''}> หยุด</label></div>`; }).join('')}</details>` +
       `<details><summary class="lk" style="padding:12px 0">ค่าตอบแทน</summary><div class="g3">${nf('r1', 'PT / ชม.', c.rate.pt)}${nf('r2', '5ST / ชม.', c.rate.fivestar)}${nf('r3', 'BF3 / ชม.', c.rate.bf3)}</div>${nf('r4', 'เพิ่ม/หักต่อคลาส เมื่อเกิน/ขาดเป้า', c.classAdj)}</details>` +
       `<details><summary class="lk" style="padding:12px 0">ราคาแพ็กเกจและค่าคอม</summary>${(h.length ? h : [10, 20, 30, 50, 75, 100]).map(k => `<h2>${k} ครั้ง</h2><div class="g2">${C.TIERS.map((t, i) => nf('p' + k + '_' + i, t, (c.prices[k] || [])[i] && C.fmt(c.prices[k][i]))).join('')}${nf('k' + k, 'ค่าคอม', c.commission[k])}</div>`).join('')}</details>${ok}<button class="btn" data-s="x">ปิด</button><button class="btn" data-s="upd">เช็กอัปเดต · เวอร์ชัน ${VER}</button>`, {
       upd: async () => { const v = await latest(); if (!v) return toast('เช็กไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่'); if (v === VER) return toast('เป็นเวอร์ชันล่าสุดแล้ว'); toast('กำลังอัปเดตเป็น ' + v); location.reload(); },
-      exp: doExport, file: pickFile, po: importHere,
+      exp: doExport, file: pickFile, paste: pasteSheet, po: importHere,
       ok: () => { DOW.forEach((_, i) => { c.week[i] = { text: val('w' + i), off: $('#wo' + i).checked }; }); c.rate = { pt: num('r1'), fivestar: num('r2'), bf3: num('r3') }; c.classAdj = num('r4'); (h.length ? h : [10, 20, 30, 50, 75, 100]).forEach(k => { c.prices[k] = [0, 1, 2].map(i => num('p' + k + '_' + i)); c.commission[k] = num('k' + k); }); done('บันทึกแล้ว'); }
     });
   }
@@ -205,14 +206,22 @@
   }
   function pickFile() {
     const i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json'; i.id = 'file'; i.hidden = true; const o = $('#file'); if (o) o.remove(); document.body.appendChild(i);
-    i.onchange = async () => { const f = i.files[0]; i.remove(); if (!f) return; let d; try { d = JSON.parse(await f.text()); } catch (e) { return toast('ไฟล์นี้อ่านไม่ได้'); }
-      if (d && d.kind === 'pixel-office' && d.local) return offer(C.fromPixel(d.local, today()));
-      if (d && d.kind === 'fluke-settings') {
-        const g = C.mergeSettings(st, d); if (!g) return toast('ไฟล์นี้ใช้ไม่ได้');
-        return ask('เพิ่มเรตและราคา?', 'เติมเฉพาะช่องที่ยังว่าง ยอดและรายงานที่กรอกไว้ไม่เปลี่ยน' + (g.members ? ' · เพิ่มเมมเบอร์ ' + g.members + ' คน' : ''), 'เพิ่ม', () => { const old = st; st = g.st; if (!save()) { st = old; return; } close(); render(); toast('เพิ่มแล้ว'); });
-      }
-      const r = C.restore(d); if (!r) return toast('ไม่ใช่ไฟล์ของแอพนี้หรือ Pixel Office'); offer({ st: r, info: { members: r.members.length, days: Object.keys(r.days).length, last: Object.keys(r.days).sort().pop() || '', unsent: 0 } }); };
+    i.onchange = async () => { const f = i.files[0]; i.remove(); if (!f) return; let d; try { d = JSON.parse(await f.text()); } catch (e) { return toast('ไฟล์นี้อ่านไม่ได้'); } take(d); };
     i.click();
+  }
+  function pasteSheet() {
+    sheet(`<h3>วางข้อมูล</h3><p class="mut">คัดลอกข้อความในแชทก่อน แล้วกดปุ่มเขียว</p><button class="btn pri" data-s="clip">วางจากที่คัดลอก</button><label>หรือกดค้างในช่องนี้แล้วเลือก วาง<input id="pt" autocomplete="off" autocapitalize="off" spellcheck="false"></label><button class="btn" data-s="ok">ใช้ข้อความในช่อง</button>${cancel}`, {
+      clip: async () => { let t = ''; try { t = await navigator.clipboard.readText(); } catch (e) { return err('อ่านที่คัดลอกไม่ได้ ให้กดค้างในช่องแล้วเลือก วาง'); } go(t); }, ok: () => go(val('pt'))
+    });
+    function go(t) { let d; try { d = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1).replace(/[\u201c\u201d]/g, '"')); } catch (e) { return err('ข้อความไม่ครบ คัดลอกใหม่ทั้งก้อนแล้วลองอีกครั้ง'); } if (!take(d)) err('ข้อความนี้ไม่ใช่ข้อมูลของแอพ'); }
+  }
+  function take(d) {
+      if (d && d.kind === 'pixel-office' && d.local) { offer(C.fromPixel(d.local, today())); return true; }
+      if (d && d.kind === 'fluke-settings') {
+        const g = C.mergeSettings(st, d); if (!g) { toast('ข้อมูลนี้ใช้ไม่ได้'); return false; }
+        ask('เพิ่มเรตและราคา?', 'เติมเฉพาะช่องที่ยังว่าง ยอดและรายงานที่กรอกไว้ไม่เปลี่ยน' + (g.members ? ' · เพิ่มเมมเบอร์ ' + g.members + ' คน' : ''), 'เพิ่ม', () => { const old = st; st = g.st; if (!save()) { st = old; return; } close(); render(); toast('เพิ่มแล้ว'); }); return true;
+      }
+      const r = C.restore(d); if (!r) { toast('ไม่ใช่ข้อมูลของแอพนี้หรือ Pixel Office'); return false; } offer({ st: r, info: { members: r.members.length, days: Object.keys(r.days).length, last: Object.keys(r.days).sort().pop() || '', unsent: 0 } }); return true;
   }
   function importHere() { const l = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('po_')) l[k] = localStorage.getItem(k); } offer(C.fromPixel(l, today())); }
   function offer({ st: s, info }) {
@@ -248,7 +257,7 @@
     pt: v => { const p = box().pt.find(x => x.id === v); ptSheet(p, p); }, ptnew: v => ptSheet(null, { mid: v, name: mem(v).name }), name: nameSheet,
     cls: v => { const c = box().cls.find(x => x.id === v); clsSheet(c, c.type); }, clsnew: v => clsSheet(null, v),
     bump: v => { const [k, i, d] = v.split(','); D()[k][i] = Math.max(0, D()[k][i] + Number(d)); save(); render(); },
-    sale: v => saleSheet(D().sold.find(s => s.id === v)), mem: memSheet, bg: () => bgSheet(month), set: setSheet, inc: () => { showInc = !showInc; render(); }, share, copy, file: pickFile, pohere: importHere,
+    sale: v => saleSheet(D().sold.find(s => s.id === v)), mem: memSheet, bg: () => bgSheet(month), set: setSheet, paste: pasteSheet, inc: () => { showInc = !showInc; render(); }, share, copy, file: pickFile, pohere: importHere,
     pull: () => { const p = C.day(st, C.add(date, -1)).tmr, x = D(); p.pt.forEach(e => { const m = mem(e.mid); x.pt.push({ id: C.uid(), mid: e.mid, name: e.name, kind: e.kind, time: e.time, pkgId: (C.pickPkg(st, m, e.kind, date) || {}).id || '' }); }); p.cls.forEach(e => x.cls.push({ id: C.uid(), type: e.type, time: e.time })); save(); render(); toast('ใส่ให้แล้ว ใครไม่ได้มาให้แตะแล้วเอาออก'); },
     fix: v => { if (v === 'bg') return bgSheet(C.ym(date)); tab = 0; const x = C.day(st, date); scope = v === 'time' && ![...x.pt, ...x.cls].some(p => !p.time) ? 'tmr' : 'today'; render(); },
     unsent: () => { const x = D(); delete x.sentAt; delete x.sentText; save(); render(); }, off: v => { st.days[v] = Object.assign(C.emptyDay(), st.days[v], { off: true }); save(); render(); }, open: v => { date = v; scope = 'today'; tab = 0; render(); $('#view').scrollTop = 0; }
