@@ -84,13 +84,34 @@
       'Booking tomorrow : ' + x.tmr.pt.filter(p => p.kind !== 'RA').length].join('\n');
   }
 
+  // ยอดยกมาที่มี Sold แต่ไม่ได้ใส่ค่าคอม: ประมาณจากสัดส่วนเฉลี่ย ค่าคอม ÷ ราคาตั้ง ในตารางของผู้ใช้
+  function commPct(st) {
+    const r = [];
+    for (const h in st.cfg.commission) for (const p of st.cfg.prices[h] || []) if (n(p) && n(st.cfg.commission[h])) r.push(n(st.cfg.commission[h]) / n(p));
+    return r.length ? r.reduce((a, b) => a + b, 0) / r.length : 0;
+  }
+  // เติมค่าตั้งค่าที่ยังว่างเท่านั้น ไม่ทับของเดิม ไม่แตะยอดและรายงาน
+  function mergeSettings(st, o) {
+    if (!o || o.kind !== 'fluke-settings' || o.ver !== 1 || !o.cfg) return null;
+    const s = JSON.parse(JSON.stringify(st)), c = s.cfg, f = o.cfg, src = restore({ kind: 'fluke-report', ver: 1, members: arr(o.members), days: {} });
+    for (const k of ['pt', 'fivestar', 'bf3']) if (!n(c.rate[k])) c.rate[k] = n((f.rate || {})[k]);
+    if (!n(c.classAdj)) c.classAdj = n(f.classAdj);
+    for (const h in f.commission || {}) if (/^\d+$/.test(h) && !n(c.commission[h])) c.commission[h] = n(f.commission[h]);
+    for (const h in f.prices || {}) if (/^\d+$/.test(h) && !(c.prices[h] || []).some(n)) c.prices[h] = three(f.prices[h], 3);
+    if (!Object.keys(c.usualClass).length) c.usualClass = f.usualClass || {};
+    if (!Object.values(c.week).some(w => w.off || w.text)) c.week = f.week || {};
+    const addM = !s.members.length; if (addM) s.members = src.members;
+    return { st: s, members: addM ? s.members.length : 0 };
+  }
+
   // รายได้: ระหว่างเดือนยังไม่หักคลาสที่ขาด (final=true เมื่อถึงวันสุดท้ายหรือเดือนที่จบแล้ว)
   function income(st, month, today) {
     const last = month + '-' + pad(dim(month)), final = today >= last, t = totals(st, month), r = st.cfg.rate;
     const target = n((st.months[month] || {}).cls), gap = target ? t.cls - target : 0, five = Math.min(t.five, t.con);
     const teach = (t.con - five) * n(r.pt) + five * n(r.fivestar) + t.bf[2] * n(r.bf3);
+    const o = (st.months[month] || {}).offset || {}, est = n(o.sold) && !n(o.comm) ? n(o.sold) * commPct(st) : 0, comm = t.comm + est;
     const adj = gap * n(st.cfg.classAdj), cls = adj >= 0 || final ? adj : 0;
-    return { teach, comm: t.comm, cls, pending: adj < 0 && !final ? -adj : 0, total: teach + t.comm + cls };
+    return { noRate: !n(r.pt), est: est > 0, teach, comm, cls, pending: adj < 0 && !final ? -adj : 0, total: teach + comm + cls };
   }
   const isOff = (st, d) => !!(st.cfg.week[parse(d).getDay()] || {}).off || !!(st.days[d] && st.days[d].off);
 
@@ -111,7 +132,8 @@
       st.members.map(x => ({ x, i: memberInfo(st, x, today) })).filter(r => r.i.flag).slice(0, 4).forEach(({ x, i }) =>
         todo.push(i.text === 'หมดอายุแล้ว' ? x.name + ' แพ็กเกจหมดอายุ แต่ยังเหลือ ' + fmt(i.total) + ' ชม.' : i.flag === 'w' ? 'ชวน ' + x.name + ' มาใช้ ' + fmt(i.total) + ' ชม. ก่อนหมดอายุ (' + i.text + ')' : 'ชวน ' + x.name + ' ต่อแพ็กเกจ เหลือ ' + fmt(Math.max(0, i.total)) + ' ชม.'));
     }
-    return { cur, N, dayNo, line, work, con, sold, cls, todo };
+    const from = m.offset && ym(st.start) === month ? Math.min(dayNo, Number(st.start.slice(8)) - 1) : 0;   // ก่อนวันเริ่มใช้ไม่มีข้อมูลรายวัน จึงไม่ลากเส้น
+    return { cur, N, dayNo, from, line, work, con, sold, cls, todo };
   }
   // วันที่ผ่านมาแล้วแต่ยังไม่ส่งรายงาน (ย้อนไม่เกิน 31 วัน และไม่ก่อนวันเริ่มใช้แอพ)
   function pending(st, today) {
@@ -196,5 +218,5 @@
     for (const d in st.days) { if (!isDate(d)) { delete st.days[d]; continue; } st.days[d] = Object.assign(emptyDay(), st.days[d]); }
     return st;
   }
-  return { CLASSES, TIERS, uid, n, pad, iso, parse, add, ym, dim, diff, isDate, fmt, byTime, emptyDay, fresh, day, hasWork, used, left, pickPkg, memberInfo, totals, fluke, income, isOff, overview, pending, check, needCarry, fromPixel, restore };
+  return { CLASSES, TIERS, uid, n, pad, iso, parse, add, ym, dim, diff, isDate, fmt, byTime, emptyDay, fresh, day, hasWork, used, left, pickPkg, memberInfo, totals, fluke, income, isOff, overview, pending, check, needCarry, commPct, mergeSettings, fromPixel, restore };
 });
