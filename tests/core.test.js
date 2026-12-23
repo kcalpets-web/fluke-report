@@ -39,4 +39,5 @@ T('รายได้: 5ST คิดเรตของตัวเอง',()=>{c
 T('วันค้างส่ง: ข้ามวันหยุดและวันที่ส่งแล้ว',()=>{const s=JSON.parse(JSON.stringify(st));s.cfg.week={4:{off:true}};A.deepEqual(C.pending(s,'2026-12-05'),['2026-12-04','2026-12-02'])});
 T('ภาพรวม: วันทำงานที่เหลือและเส้นสะสม',()=>{const s=JSON.parse(JSON.stringify(st));s.cfg.week={4:{off:true},5:{off:true}};s.months['2026-12']={conH:119};const o=C.overview(s,'2026-12','2026-12-23');A.equal(o.work,5);A.equal(o.line.length,24);A.equal(o.line[23],6);A.equal(o.con.rem,113)});
 T('สำรอง/กู้คืนไปกลับเท่าเดิม และปฏิเสธไฟล์อื่น',()=>{A.deepEqual(C.restore(JSON.parse(JSON.stringify(st))),JSON.parse(JSON.stringify(st)));A.equal(C.restore({a:1}),null);A.equal(C.restore(null),null)});
+T('เริ่มกลางเดือนต้องเตือนยอดยกมา',()=>{const s=C.fresh('2026-12-23');A.ok(C.needCarry(s,'2026-12'));A.ok(!C.needCarry(s,'2027-01'));s.months['2026-12']={offset:{con:40}};A.ok(!C.needCarry(s,'2026-12'));A.equal(C.totals(s,'2026-12').con,40);A.ok(!C.needCarry(C.fresh('2026-12-01'),'2026-12'))});
 console.log(k+' ผ่าน');

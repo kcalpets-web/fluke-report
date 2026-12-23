@@ -123,10 +123,13 @@
     }
     return r;
   }
+  // เริ่มใช้กลางเดือนโดยยังไม่ใส่ยอดก่อนหน้า = MTD ยังไม่ครบ
+  const needCarry = (st, m) => ym(st.start) === m && st.start.slice(8) !== '01' && !(st.months[m] || {}).offset && !Object.keys(st.days).some(d => ym(d) === m && d < st.start);
   function check(st, date) {
     const x = day(st, date), m = st.months[ym(date)] || {}, w = [];
     const nt = [...x.pt, ...x.cls, ...x.tmr.pt, ...x.tmr.cls].filter(p => !p.time).length;
     if (!m.conH || !m.soldB) w.push({ k: 'bg', t: 'ยังไม่ได้ใส่ BG ของเดือนนี้' });
+    if (needCarry(st, ym(date))) w.push({ k: 'bg', t: 'ยังไม่ได้ใส่ยอดยกมา MTD นับจากวันที่ ' + Number(st.start.slice(8)) });
     if (nt) w.push({ k: 'time', t: nt + ' รายการยังไม่ใส่เวลา' });
     const np = x.pt.filter(p => p.kind !== 'RA' && !p.pkgId && !p.old).length;
     if (np) w.push({ k: 'pkg', t: np + ' คนยังไม่ได้หักชั่วโมง (ไม่มีแพ็กเกจ)' });
@@ -193,5 +196,5 @@
     for (const d in st.days) { if (!isDate(d)) { delete st.days[d]; continue; } st.days[d] = Object.assign(emptyDay(), st.days[d]); }
     return st;
   }
-  return { CLASSES, TIERS, uid, n, pad, iso, parse, add, ym, dim, diff, isDate, fmt, byTime, emptyDay, fresh, day, hasWork, used, left, pickPkg, memberInfo, totals, fluke, income, isOff, overview, pending, check, fromPixel, restore };
+  return { CLASSES, TIERS, uid, n, pad, iso, parse, add, ym, dim, diff, isDate, fmt, byTime, emptyDay, fresh, day, hasWork, used, left, pickPkg, memberInfo, totals, fluke, income, isOff, overview, pending, check, needCarry, fromPixel, restore };
 });
