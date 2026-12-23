@@ -1,7 +1,8 @@
 // NODE_PATH=$(npm root -g) node tests/e2e.js [โฟลเดอร์เก็บภาพ] · ใช้ชื่อสมมติเท่านั้น
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), A = require('assert');
 const root = path.join(__dirname, '..'), out = process.argv[2], TY = { html: 'text/html', js: 'text/javascript', css: 'text/css', woff2: 'font/woff2', png: 'image/png', webmanifest: 'application/manifest+json' };
-const srv = http.createServer((q, r) => { let f = path.join(root, decodeURIComponent(q.url.split('?')[0])); if (f.endsWith('/')) f += 'index.html'; fs.readFile(f, (e, b) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': TY[f.split('.').pop()] || 'text/plain' }); r.end(b); }); });
+let old = false;
+const srv = http.createServer((q, r) => { let f = path.join(root, decodeURIComponent(q.url.split('?')[0])); if (f.endsWith('/')) f += 'index.html'; fs.readFile(f, (e, b) => { if (e) { r.writeHead(404); return r.end(); } if (old && /app\.js$|sw\.js$/.test(f)) b = Buffer.from(String(b).replace(/(VER = '|fluke-)\d+\.\d+\.\d+/, '$19.9.9')); r.writeHead(200, { 'content-type': TY[f.split('.').pop()] || 'text/plain' }); r.end(b); }); });
 const NOW = new Date('2026-12-23T18:30:00+07:00');
 const po = { kind: 'pixel-office', ver: 1, local: {} }, L = po.local, J = JSON.stringify;
 const N = ['Anna T.', 'Beam S.', 'Cherry P.', 'Dao K.', 'Mint R.', 'Nan W.', 'Ploy J.'];
@@ -46,6 +47,10 @@ const days = {}; for (let d = 1; d <= 21; d++) days['2026-12-' + String(d).padSt
   await p.clock.setFixedTime(new Date('2027-01-01T08:00:00+07:00')); await p.reload(); await nav(2); A.match(await p.locator('#form').textContent(), /MTD Con : 0[\s\S]*MTD : 0/); ok('วันที่ 1 MTD เริ่มใหม่เป็น 0');
   await nav(4); await t('[data-a=mem][data-v=""]'); await p.fill('#nm', '<img src=x onerror=alert(1)>'); await s('ok'); await s('x'); A.equal(await p.locator('#view img').count(), 0); ok('ชื่อแปลกไม่กลายเป็นโค้ด');
   for (const w of [320, 390, 480]) { await p.setViewportSize({ width: w, height: 700 }); for (let i = 1; i < 5; i++) { await nav(i); A.ok(await p.evaluate(() => document.querySelector('#view').scrollWidth <= document.querySelector('#view').clientWidth && document.documentElement.scrollWidth <= innerWidth), `ล้นที่ ${w} หน้า ${i}`); } } ok('ไม่ล้นจอ 320/390/480');
+  await p.setViewportSize({ width: 390, height: 844 }); await p.reload(); const keep = await S();
+  await nav(3); await t('[data-a=set]:has-text("ตั้งค่า")'); await s('upd'); await p.waitForSelector('#toast.on:has-text("ล่าสุดแล้ว")'); await s('x'); A.ok(await p.locator('#upd').isHidden());
+  old = true; await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await p.waitForSelector('#upd:not([hidden])'); await shot('9-upd'); await Promise.all([p.waitForNavigation(), t('#upd')]);
+  await nav(3); await t('[data-a=set]:has-text("ตั้งค่า")'); A.match(await p.locator('#sheet').innerText(), /เวอร์ชัน 9\.9\.9/); await s('x'); A.deepEqual(await S(), keep); A.ok(await p.locator('#upd').isHidden()); ok('แจ้งเวอร์ชันใหม่ กดอัปเดตแล้วข้อมูลไม่หาย');
   await p.evaluate(() => navigator.serviceWorker.ready); await p.reload(); srv.closeAllConnections(); srv.close(); await p.reload(); A.equal(await p.locator('#nav button').count(), 4); ok('เปิดแบบออฟไลน์ได้');
   const real = errs.filter(e => !/ERR_CONNECTION|Failed to fetch/.test(e)); A.deepEqual(real, []); ok('ไม่มี error'); await b.close(); process.exit(0);
 })().catch(e => { console.error(e); process.exit(1); });

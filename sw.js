@@ -1,5 +1,5 @@
 // เปลี่ยน VERSION ทุกครั้งที่ปล่อย (ต้องตรงกับ VER ใน js/app.js) · ล้างเฉพาะแคชของแอพนี้ เพราะโดเมนเดียวกับแอพอื่น
-const VERSION = 'fluke-1.1.0';
+const VERSION = 'fluke-1.2.0';
 const W = [400, 500, 600, 700].flatMap(w => ['fonts/thai-' + w + '.woff2', 'fonts/latin-' + w + '.woff2']);
 const SHELL = ['./', 'index.html', 'css/style.css', 'js/core.js', 'js/app.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/apple-touch-icon.png', ...W];
 self.addEventListener('install', e => e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())));

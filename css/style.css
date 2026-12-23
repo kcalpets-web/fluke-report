@@ -38,3 +38,4 @@ label{display:block;font-size:14px;color:var(--mut);margin-top:10px}label input:
 .seg{display:flex;gap:7px;flex-wrap:wrap;margin-top:4px}.seg button{flex:1 0 auto;border:1px solid var(--edge);background:var(--card);border-radius:10px;min-height:44px;padding:0 12px}.seg .on{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:500}
 .err{color:#8c2318;font-size:14px;margin-top:8px}.err:empty{display:none}
 #toast{position:fixed;left:50%;top:calc(12px + env(safe-area-inset-top));transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:12px;padding:10px 16px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9;width:max-content;max-width:88%;text-align:center}#toast.on{opacity:1}
+#upd{border:0;background:var(--acc);color:#fff;min-height:44px;padding:calc(10px + env(safe-area-inset-top)) 18px 10px;width:100%}#upd:not([hidden])+header{padding-top:12px}

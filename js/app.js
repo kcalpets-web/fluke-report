@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  const VER = '1.1.0', KEY = 'fr_v1', PREV = 'fr_prev', C = Core, $ = s => document.querySelector(s);
+  const VER = '1.2.0', KEY = 'fr_v1', PREV = 'fr_prev', C = Core, $ = s => document.querySelector(s);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const MON = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'], DOW = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัส', 'ศุกร์', 'เสาร์'];
   const today = () => C.iso(new Date()), dow = d => C.parse(d).getDay();
@@ -187,7 +187,8 @@
     sheet(`<h3>ตั้งค่า</h3><div class="box"><b>ข้อมูลอยู่ในเครื่องนี้เท่านั้น</b><p class="mut">${big} · ควรสำรองสัปดาห์ละครั้ง</p><button class="btn pri" data-s="exp">สำรองเป็นไฟล์</button><button class="btn" data-s="file">กู้คืน / นำเข้าไฟล์</button>${poHere() ? '<button class="btn" data-s="po">ดึงจาก Pixel Office ในเครื่องนี้</button>' : ''}</div>` +
       `<details><summary class="lk" style="padding:12px 0">กะและวันหยุดประจำ</summary>${DOW.map((d, i) => { const w = c.week[i] || {}; return `<div class="g2" style="align-items:end">${fld('w' + i, d, w.text || '', 'placeholder="เช่น F 10:00–19:00" maxlength="30"')}<label class="ck"><input type="checkbox" id="wo${i}"${w.off ? ' checked' : ''}> หยุด</label></div>`; }).join('')}</details>` +
       `<details><summary class="lk" style="padding:12px 0">ค่าตอบแทน</summary><div class="g3">${nf('r1', 'PT / ชม.', c.rate.pt)}${nf('r2', '5ST / ชม.', c.rate.fivestar)}${nf('r3', 'BF3 / ชม.', c.rate.bf3)}</div>${nf('r4', 'เพิ่ม/หักต่อคลาส เมื่อเกิน/ขาดเป้า', c.classAdj)}</details>` +
-      `<details><summary class="lk" style="padding:12px 0">ราคาแพ็กเกจและค่าคอม</summary>${(h.length ? h : [10, 20, 30, 50, 75, 100]).map(k => `<h2>${k} ครั้ง</h2><div class="g2">${C.TIERS.map((t, i) => nf('p' + k + '_' + i, t, (c.prices[k] || [])[i] && C.fmt(c.prices[k][i]))).join('')}${nf('k' + k, 'ค่าคอม', c.commission[k])}</div>`).join('')}</details>${ok}<button class="btn" data-s="x">ปิด</button><p class="mut" style="text-align:center;margin-top:10px">เวอร์ชัน ${VER}</p>`, {
+      `<details><summary class="lk" style="padding:12px 0">ราคาแพ็กเกจและค่าคอม</summary>${(h.length ? h : [10, 20, 30, 50, 75, 100]).map(k => `<h2>${k} ครั้ง</h2><div class="g2">${C.TIERS.map((t, i) => nf('p' + k + '_' + i, t, (c.prices[k] || [])[i] && C.fmt(c.prices[k][i]))).join('')}${nf('k' + k, 'ค่าคอม', c.commission[k])}</div>`).join('')}</details>${ok}<button class="btn" data-s="x">ปิด</button><button class="btn" data-s="upd">เช็กอัปเดต · เวอร์ชัน ${VER}</button>`, {
+      upd: async () => { const v = await latest(); if (!v) return toast('เช็กไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่'); if (v === VER) return toast('เป็นเวอร์ชันล่าสุดแล้ว'); toast('กำลังอัปเดตเป็น ' + v); location.reload(); },
       exp: doExport, file: pickFile, po: importHere,
       ok: () => { DOW.forEach((_, i) => { c.week[i] = { text: val('w' + i), off: $('#wo' + i).checked }; }); c.rate = { pt: num('r1'), fivestar: num('r2'), bf3: num('r3') }; c.classAdj = num('r4'); (h.length ? h : [10, 20, 30, 50, 75, 100]).forEach(k => { c.prices[k] = [0, 1, 2].map(i => num('p' + k + '_' + i)); c.commission[k] = num('k' + k); }); done('บันทึกแล้ว'); }
     });
@@ -223,6 +224,11 @@
     });
   }
 
+  // ---------- อัปเดต (โหลดหน้าใหม่ ข้อมูลใน localStorage ไม่เปลี่ยน) ----------
+  async function latest() { try { const r = await fetch('sw.js', { cache: 'no-store' }); return r.ok ? ((await r.text()).match(/VERSION = 'fluke-([\d.]+)'/) || [])[1] || '' : ''; } catch (e) { return ''; } }
+  const checkUpd = () => { if (navigator.onLine !== false && location.protocol !== 'file:') latest().then(v => { $('#upd').hidden = !v || v === VER; }); };
+  $('#upd').addEventListener('click', () => location.reload());
+
   // ---------- ส่ง ----------
   function sent() { const x = D(); x.sentAt = new Date().toISOString(); x.sentText = C.fluke(st, date); delete x.off; save(); render(); }
   async function share() {
@@ -255,10 +261,10 @@
     if (e.target.id === 'month' && /^\d{4}-\d{2}$/.test(e.target.value)) { month = e.target.value > C.ym(today()) ? C.ym(today()) : e.target.value; render(); }
   });
   $('#app').addEventListener('input', e => { if (e.target.id === 'q') { q = e.target.value; $('#ml').innerHTML = memList(); } });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { showInc = false; return; } const t = today(); if (t !== dayWas) { if (date === dayWas) { date = t; scope = 'today'; } month = C.ym(t); dayWas = t; } if (!$('#scrim').classList.contains('open')) render(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { showInc = false; return; } checkUpd(); const t = today(); if (t !== dayWas) { if (date === dayWas) { date = t; scope = 'today'; } month = C.ym(t); dayWas = t; } if (!$('#scrim').classList.contains('open')) render(); });
   // เปิดไว้สองหน้าต่าง: ใช้ข้อมูลล่าสุด ไม่เขียนทับกัน
   window.addEventListener('storage', e => { if (e.key === KEY && e.newValue) { try { const s = C.restore(JSON.parse(e.newValue)); if (s) { st = s; close(); render(); } } catch (x) { /* ข้าม */ } } });
-  render();
+  render(); checkUpd();
   if (broken) toast('เปิดข้อมูลเดิมไม่ได้ เก็บสำเนาไว้แล้ว ให้กู้คืนจากไฟล์สำรอง');
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
