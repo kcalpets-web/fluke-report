@@ -233,5 +233,5 @@
     for (const d in st.days) { if (!isDate(d)) { delete st.days[d]; continue; } st.days[d] = Object.assign(emptyDay(), st.days[d]); }
     return st;
   }
-  return { streak, agenda, CLASSES, TIERS, uid, n, pad, iso, parse, add, ym, dim, diff, isDate, fmt, byTime, emptyDay, fresh, day, hasWork, used, left, pickPkg, memberInfo, totals, fluke, income, isOff, overview, pending, check, needCarry, commPct, mergeSettings, fromPixel, restore };
+  return { bgParse, streak, agenda, CLASSES, TIERS, uid, n, pad, iso, parse, add, ym, dim, diff, isDate, fmt, byTime, emptyDay, fresh, day, hasWork, used, left, pickPkg, memberInfo, totals, fluke, income, isOff, overview, pending, check, needCarry, commPct, mergeSettings, fromPixel, restore };
 });

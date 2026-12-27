@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  const VER = '1.4.0', KEY = 'fr_v1', PREV = 'fr_prev', C = Core, $ = s => document.querySelector(s);
+  const VER = '1.4.1', KEY = 'fr_v1', PREV = 'fr_prev', C = Core, $ = s => document.querySelector(s);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const MON = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'], DOW = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัส', 'ศุกร์', 'เสาร์'];
   const today = () => C.iso(new Date()), dow = d => C.parse(d).getDay();
@@ -203,9 +203,9 @@
   const ask = (t, s, y, yes, no) => sheet(`<h3>${esc(t)}</h3><p class="mut">${esc(s)}</p><button class="btn pri" data-s="y">${esc(y)}</button><button class="btn" data-s="n">ยกเลิก</button>`, { y: yes, n: no || close });
   function bgSheet(mo) {
     const m = st.months[mo] || {}, o = m.offset || {}, prev = Object.keys(st.months).filter(k => k < mo).sort().pop(), cls = m.cls || (prev && st.months[prev].cls) || st.cfg.classTarget || '';
-    sheet(`<h3>BG และเป้า ${mName(mo)}</h3><p class="mut">ตัวเลขตามฟอร์ม เช่น 119 (124,355)</p><div class="g2">${nf('ch', 'Con BG · ชั่วโมง', m.conH && C.fmt(m.conH))}${nf('cb', 'Con BG · บาท', m.conB && C.fmt(m.conB))}${nf('sh', 'Sold BG · ชั่วโมง', m.soldH && C.fmt(m.soldH))}${nf('sb', 'Sold BG · บาท', m.soldB && C.fmt(m.soldB))}</div>${nf('cl', 'เป้าคลาสต่อเดือน', cls)}` +
+    sheet(`<h3>BG และเป้า ${mName(mo)}</h3><p class="mut">ใส่แยกช่อง หรือวางทั้งก้อน เช่น 119 (124,355) ในช่องชั่วโมงก็ได้</p><div class="g2">${nf('ch', 'Con BG · ชั่วโมง (เป้าสอน)', m.conH && C.fmt(m.conH))}${nf('cb', 'Con BG · บาท', m.conB && C.fmt(m.conB))}${nf('sh', 'Sold BG · ชั่วโมง', m.soldH && C.fmt(m.soldH))}${nf('sb', 'Sold BG · บาท', m.soldB && C.fmt(m.soldB))}</div>${nf('cl', 'เป้าคลาสต่อเดือน', cls)}` +
       `<details${m.offset || C.needCarry(st, mo) ? ' open' : ''}><summary class="lk" style="padding:12px 0 0">ยอดยกมา (ถ้าเริ่มใช้กลางเดือน)</summary><p class="mut">ยอดของเดือนนี้ก่อนวันแรกที่บันทึกในแอพ</p><div class="g3">${nf('oc', 'Con', o.con)}${nf('o5', 'ในนั้นเป็น 5ST', o.five)}${nf('or', 'RA', o.ra)}${nf('ok1', 'คลาส', o.cls)}${nf('os', 'Sold (บาท)', o.sold && C.fmt(o.sold))}${nf('om', 'ค่าคอม', o.comm && C.fmt(o.comm))}</div><div class="g3">${[0, 1, 2].map(i => nf('of' + i, 'BF' + (i + 1), (o.bf || [])[i])).join('')}${[0, 1].map(i => nf('og' + i, 'BS' + (i + 1), (o.bs || [])[i])).join('')}</div>${C.needCarry(st, mo) ? '<label class="ck"><input type="checkbox" id="zero"> ก่อนหน้านี้ไม่มียอด</label>' : ''}</details>${ok}${cancel}`, {
-      ok: () => { const r = { conH: num('ch'), conB: num('cb'), soldH: num('sh'), soldB: num('sb'), cls: num('cl') }, f = { con: num('oc'), five: num('o5'), ra: num('or'), cls: num('ok1'), sold: num('os'), comm: num('om'), bf: [0, 1, 2].map(i => num('of' + i)), bs: [0, 1].map(i => num('og' + i)) }; if (Object.values(f).flat().some(Boolean) || $('#zero') && $('#zero').checked) r.offset = f; st.months[mo] = r; done('บันทึกแล้ว'); }
+      ok: () => { const two = (a, b) => { const p = C.bgParse(val(a)); return [p[0], num(b) || p[1]]; }, [cH, cB] = two('ch', 'cb'), [sH, sB] = two('sh', 'sb'); if (cB && !cH) return err('ใส่ Con BG · ชั่วโมงด้วย แอพใช้เลขนี้เป็นเป้าชั่วโมงสอน'); const r = { conH: cH, conB: cB, soldH: sH, soldB: sB, cls: num('cl') }, f = { con: num('oc'), five: num('o5'), ra: num('or'), cls: num('ok1'), sold: num('os'), comm: num('om'), bf: [0, 1, 2].map(i => num('of' + i)), bs: [0, 1].map(i => num('og' + i)) }; if (Object.values(f).flat().some(Boolean) || $('#zero') && $('#zero').checked) r.offset = f; st.months[mo] = r; done('บันทึกแล้ว'); }
     });
   }
   function habitSheet() {
