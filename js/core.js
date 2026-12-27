@@ -19,12 +19,25 @@
   const byTime = (a, b) => (a.time || '99').localeCompare(b.time || '99');
 
   const emptyDay = () => ({ pt: [], cls: [], bf: [0, 0, 0], bs: [0, 0], sold: [], other: [], tmr: { pt: [], cls: [], other: [] } });
+  const HABITS = [['h1', 'ดื่มน้ำ 8 แก้ว', 'water'], ['h2', 'ออกกำลังกายของตัวเอง', 'gym'], ['h3', 'ยืดเหยียด 10 นาที', 'body'], ['h4', 'อ่านหรือเรียนรู้ 10 นาที', 'book'], ['h5', 'นอนพอ 7 ชั่วโมง', 'moon']];
   const fresh = today => ({
+    habits: HABITS.map(([id, name, ic]) => ({ id, name, ic })), hlog: {},
     kind: 'fluke-report', ver: 1, start: today || iso(new Date()), members: [], days: {}, months: {},
     cfg: { rate: { pt: 0, fivestar: 0, bf3: 0 }, classAdj: 0, commission: {}, prices: {}, usualClass: {}, week: {} }, lastBackup: ''
   });
   const day = (st, d) => st.days[d] || emptyDay();
   const hasWork = d => !!d && (d.pt.length + d.cls.length + d.sold.length > 0 || d.bf.some(Boolean) || d.bs.some(Boolean));
+
+  // วันต่อเนื่อง: นับถอยจากวันนี้ ถ้าวันนี้ยังไม่ทำให้เริ่มนับจากเมื่อวาน (ยังไม่ขาด) · ไม่ใส่ id = วันที่ทำอย่างน้อย 1 อย่าง
+  function streak(st, today, id) {
+    const has = d => { const l = st.hlog[d] || []; return id ? l.includes(id) : l.length > 0; };
+    let d = has(today) ? today : add(today, -1), k = 0; while (has(d)) { k++; d = add(d, -1); } return k;
+  }
+  // รายการของวัน: ถ้ายังไม่กรอก ใช้นัดที่จดไว้เมื่อวาน
+  function agenda(st, d) {
+    let x = day(st, d), plan = false; if (!x.pt.length && !x.cls.length) { x = day(st, add(d, -1)).tmr; plan = true; }
+    return { plan, list: [...x.pt.map(p => ({ time: p.time, name: p.name, tag: p.kind })), ...x.cls.map(c => ({ time: c.time, name: 'คลาส ' + c.type, tag: 'คลาส' }))].sort(byTime) };
+  }
 
   // ---------- เมมเบอร์ / ชั่วโมง ----------
   function used(st, pkgId) {
@@ -216,9 +229,9 @@
   }
   function restore(o) {
     if (!o || o.kind !== 'fluke-report' || o.ver !== 1 || !Array.isArray(o.members) || !o.days || typeof o.days !== 'object') return null;
-    const st = Object.assign(fresh(), o); st.months = o.months || {}; st.cfg = Object.assign(fresh().cfg, o.cfg);
+    const st = Object.assign(fresh(), o); st.months = o.months || {}; if (!Array.isArray(st.habits)) st.habits = []; if (!st.hlog || typeof st.hlog !== 'object') st.hlog = {}; st.cfg = Object.assign(fresh().cfg, o.cfg);
     for (const d in st.days) { if (!isDate(d)) { delete st.days[d]; continue; } st.days[d] = Object.assign(emptyDay(), st.days[d]); }
     return st;
   }
-  return { CLASSES, TIERS, uid, n, pad, iso, parse, add, ym, dim, diff, isDate, fmt, byTime, emptyDay, fresh, day, hasWork, used, left, pickPkg, memberInfo, totals, fluke, income, isOff, overview, pending, check, needCarry, commPct, mergeSettings, fromPixel, restore };
+  return { streak, agenda, CLASSES, TIERS, uid, n, pad, iso, parse, add, ym, dim, diff, isDate, fmt, byTime, emptyDay, fresh, day, hasWork, used, left, pickPkg, memberInfo, totals, fluke, income, isOff, overview, pending, check, needCarry, commPct, mergeSettings, fromPixel, restore };
 });

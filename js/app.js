@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  const VER = '1.3.0', KEY = 'fr_v1', PREV = 'fr_prev', C = Core, $ = s => document.querySelector(s);
+  const VER = '1.4.0', KEY = 'fr_v1', PREV = 'fr_prev', C = Core, $ = s => document.querySelector(s);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const MON = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'], DOW = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัส', 'ศุกร์', 'เสาร์'];
   const today = () => C.iso(new Date()), dow = d => C.parse(d).getDay();
@@ -11,7 +11,7 @@
   try { const raw = localStorage.getItem(KEY); if (raw) { st = C.restore(JSON.parse(raw)); broken = !st; } } catch (e) { broken = true; }
   if (broken) try { localStorage.setItem(PREV + '_broken', localStorage.getItem(KEY)); } catch (e) { /* ไม่มีที่เก็บ */ }
   if (!st) st = C.fresh(today());
-  let tab = 0, scope = 'today', date = today(), month = C.ym(date), showInc = false, q = '', dayWas = today();
+  let tab = 4, scope = 'today', date = today(), month = C.ym(date), showInc = false, q = '', dayWas = today();
 
   const toast = t => { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 2800); };
   function save() { try { localStorage.setItem(KEY, JSON.stringify(st)); return true; } catch (e) { toast('บันทึกไม่สำเร็จ พื้นที่ในเครื่องเต็มหรือถูกปิด'); return false; } }
@@ -23,13 +23,38 @@
   const done = msg => { save(); close(); render(); if (msg) toast(msg); };
 
   // ---------- หน้าจอ ----------
-  const NAV = [['วันนี้', '<path d="M8 6h12M8 12h12M8 18h12M3.500 6l.800.800L6 5M3.500 12l.800.800L6 11M3.500 18l.800.800L6 17"/>'], ['ส่ง', '<path d="M21 3L10 14M21 3l-7 18-4-7-7-4z"/>'], ['ภาพรวม', '<path d="M4 20V11M10 20V4M16 20v-7M21 20H3"/>'], ['เมมเบอร์', '<circle cx="9" cy="8" r="3.500"/><path d="M2.500 20c0-4 3-6 6.500-6s6.500 2 6.500 6M16 5a3.500 3.500 0 010 6.500M18 14.500c2.200.800 3.500 2.700 3.500 5.500"/>']];
+  const NAV = [['งานวันนี้', '<path d="M8 6h12M8 12h12M8 18h12M3.500 6l.800.800L6 5M3.500 12l.800.800L6 11M3.500 18l.800.800L6 17"/>'], ['ส่ง', '<path d="M21 3L10 14M21 3l-7 18-4-7-7-4z"/>'], ['ภาพรวม', '<path d="M4 20V11M10 20V4M16 20v-7M21 20H3"/>'], ['เมมเบอร์', '<circle cx="9" cy="8" r="3.500"/><path d="M2.500 20c0-4 3-6 6.500-6s6.500 2 6.500 6M16 5a3.500 3.500 0 010 6.500M18 14.500c2.200.800 3.500 2.700 3.500 5.500"/>'], ['หน้าแรก', '<path d="M3 11l9-8 9 8M5.500 9.500V20h13V9.500M10 20v-6h4v6"/>']];
   const pick = () => `<div class="pill">${dm(date)}<input type="date" id="date" aria-label="เลือกวันที่" value="${date}" max="${today()}"></div>`;
   const head = (t, s, r) => { $('#hd').innerHTML = `<div><h1>${t}</h1><p>${s}</p></div>${r || ''}`; };
   function render() {
     const y = $('#view').scrollTop;
-    $('#nav').innerHTML = NAV.map((n, i) => `<button data-a="tab" data-v="${i}" class="${i === tab ? 'on' : ''}"${i === tab ? ' aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${n[1]}</svg>${n[0]}</button>`).join('');
-    $('#view').innerHTML = [vDay, vSend, vSum, vMem][tab](); $('#view').scrollTop = y;
+    $('#nav').innerHTML = [4, 0, 1, 2, 3].map(i => [NAV[i], i]).map(([n, i]) => `<button data-a="tab" data-v="${i}" class="${i === tab ? 'on' : ''}"${i === tab ? ' aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${n[1]}</svg>${n[0]}</button>`).join('');
+    const ph = Scene.phase(new Date().getHours()), home = tab === 4;
+    $('#app').className = home ? 'home ' + ph : ''; $('#hd').hidden = home;
+    const top = home ? Scene.P[ph].sky[0] : '#f4f6f3'; document.body.style.background = top; $('meta[name=theme-color]').content = top;
+    $('#view').innerHTML = [vDay, vSend, vSum, vMem, vHome][tab](); $('#view').scrollTop = y;
+  }
+
+  const IC = {
+    water: '<path d="M12 3s6.500 7 6.500 11.500a6.500 6.500 0 01-13 0C5.500 10 12 3 12 3z"/><path d="M9 15a3 3 0 003 3"/>', gym: '<path d="M3 9v6M6 6.500v11M18 6.500v11M21 9v6M6 12h12"/>',
+    body: '<circle cx="12" cy="4.500" r="2"/><path d="M4 9.500l8-1.500 8 1.500M12 8v6l-4 7M12 14l4 7"/>', book: '<path d="M12 6C9 4 6 4 3 5v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1zM12 6v14"/>',
+    moon: '<path d="M20 14.500A8.500 8.500 0 119.500 4a7 7 0 0010.500 10.500z"/>', food: '<path d="M12 8c-3-3-8-1-8 5 0 4 3 8 5 8 1 0 2-1 3-1s2 1 3 1c2 0 5-4 5-8 0-6-5-8-8-5zM12 8c0-3 1-5 4-5"/>', heart: '<path d="M12 20S3.500 15 3.500 9A4.500 4.500 0 0112 7a4.500 4.500 0 018.500 2c0 6-8.500 11-8.500 11z"/>', star: '<path d="M12 3.500l2.600 5.500 6 .800-4.400 4.200 1.100 6L12 17l-5.300 3 1.100-6-4.400-4.200 6-.800z"/>'
+  };
+  const icon = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${IC[k] || IC.star}</svg>`;
+  function vHome() {
+    const now = new Date(), T = today(), ph = Scene.phase(now.getHours()), o = C.overview(st, C.ym(T), T), w = st.cfg.week[dow(T)] || {}, x = C.day(st, T), ag = C.agenda(st, T), k = C.streak(st, T), log = st.hlog[T] || [];
+    const hi = { dawn: 'อรุณสวัสดิ์', day: 'สวัสดีครับ', dusk: 'เย็นแล้ว อีกนิดเดียว', night: 'พักผ่อนได้แล้ว' }, clock = C.pad(now.getHours()) + ':' + C.pad(now.getMinutes()), nx = ag.list.findIndex(a => a.time && a.time >= clock);
+    const off = x.off || w.off, greet = ph === 'night' && nx >= 0 ? (now.getHours() < 5 ? hi.dawn : hi.dusk) : hi[ph], from = Math.max(0, Math.min(nx < 0 ? (ag.list.some(a => a.time) ? 99 : 0) : nx - 1, ag.list.length - 4)), show = ag.list.slice(from, from + 4), climb = o.con.target ? Math.min(100, o.con.pct) : 0, done = st.habits.filter(h => log.includes(h.id)).length;
+    return `<section class="hero" style="color:${Scene.P[ph].ink}">${Scene.draw(ph, climb)}<div class="hi"><p>${DOW[dow(T)]} ${dm(T)}</p><h1>${greet}</h1><p>${off ? 'วันนี้วันหยุด' : w.text ? 'กะ ' + esc(w.text) : ''}</p></div></section><div class="hb">` +
+      (!st.members.length && !Object.keys(st.days).length && !Object.keys(st.months).length ? startCard() : '') +
+      `<button class="box climb" data-a="${o.con.target ? 'tab' : 'bg0'}" data-v="2"><span class="row"><span><b>${o.con.target ? (o.con.rem ? 'ปีนถึง ' + Math.round(climb) + '% ของเดือนนี้' : 'ถึงยอดเขาแล้ว ครบเป้าเดือนนี้') : 'ตั้งเป้าชั่วโมงสอน แล้วเริ่มปีน'}</b><br><span class="mut">${o.con.target ? 'สอนแล้ว ' + C.fmt(o.con.done) + ' จาก ' + C.fmt(o.con.target) + ' ชม.' + (o.con.rem && o.work ? ' · วันละ ' + C.fmt(Math.ceil(o.con.rem / o.work * 10) / 10) : '') : 'สอนแล้ว ' + C.fmt(o.con.done) + ' ชม. · ยังไม่ได้ใส่ Con BG'}</span></span><span class="go" aria-hidden="true">›</span></span></button>` +
+      `<h2>ตารางวันนี้ <span>${ag.list.length ? ag.list.length + ' รายการ' + (ag.plan ? ' · จากที่จดไว้เมื่อวาน' : '') : ''}</span></h2><div class="box ag">${show.map((a, i) => `<div class="ar${from + i === nx ? ' nx' : a.time && a.time < clock ? ' ps' : ''}"><b>${hm(a.time)}</b><span>${esc(a.name)}</span><i>${from + i === nx ? 'ถัดไป' : a.tag}</i></div>`).join('') || `<p class="mut" style="padding:4px 0 8px">${off ? 'พักให้เต็มที่ครับ' : 'ยังไม่มีนัดที่จดไว้'}</p>`}${ag.list.length > show.length ? `<p class="mut">ทั้งหมด ${ag.list.length} รายการ</p>` : ''}<button class="btn pri" data-a="tab" data-v="0">${ag.list.length && !ag.plan ? 'แก้งานวันนี้' : 'บันทึกงานวันนี้'}</button></div>` +
+      `<h2>นิสัยประจำวัน <span>${done}/${st.habits.length}${k ? ' · ต่อเนื่อง ' + k + ' วัน' : ''}</span></h2><div class="hs">${st.habits.map((h, i) => { const on = log.includes(h.id), s = C.streak(st, T, h.id); return `<button class="h h${i % 5}${on ? ' on' : ''}" data-a="habit" data-v="${h.id}" aria-pressed="${on}"><span class="row">${icon(h.ic)}<span class="ck2" aria-hidden="true">${on ? '✓' : ''}</span></span><b>${esc(h.name)}</b><span class="wk" aria-hidden="true">${[6, 5, 4, 3, 2, 1, 0].map(d => `<i class="${(st.hlog[C.add(T, -d)] || []).includes(h.id) ? 'f' : ''}"></i>`).join('')}</span><small>${s ? 'ต่อเนื่อง ' + s + ' วัน' : 'เริ่มวันนี้'}</small></button>`; }).join('')}<button class="h add" data-a="habits">แก้รายการ</button></div>` +
+      `<h2>เป้าหมายเดือนนี้</h2><button class="box row" data-a="tab" data-v="2" style="display:flex">${jar(o.sold.pct, ph)}<span style="flex:1"><b>ยอดขาย ${o.sold.target ? Math.round(o.sold.pct) + '%' : ''}</b><br><span class="mut">฿${C.fmt(o.sold.done)}${o.sold.target ? ' จาก ' + C.fmt(o.sold.target) : ''}</span><br><b style="display:block;margin-top:10px">คลาส ${C.fmt(o.cls.done)}${o.cls.target ? '/' + C.fmt(o.cls.target) : ''}</b><span class="dots">${Array.from({ length: Math.min(40, Math.max(o.cls.target, o.cls.done)) }, (_, i) => `<i class="${i < o.cls.done ? 'f' : ''}"></i>`).join('')}</span></span></button></div>`;
+  }
+  function jar(pct, ph) {
+    const p = Math.max(0, Math.min(100, pct || 0)), y = 96 - p * .7, g = ph === 'night';
+    return `<svg viewBox="0 0 84 104" width="84" height="104" aria-hidden="true" style="flex:none;margin-right:8px"><defs><clipPath id="jr"><path d="M20 20h44c10 4 13 10 13 18v48c0 8-5 12-12 12H19C12 98 7 94 7 86V38c0-8 3-14 13-18z"/></clipPath></defs><g clip-path="url(#jr)"><path fill="${g ? '#2b3a70' : '#eef4f1'}" d="M0 0h84v104H0z"/>${p ? `<path fill="#f2b84b" d="M0 ${y}q10.500-5 21 0t21 0 21 0 21 0V104H0z"/><path fill="#e09a2c" opacity=".55" d="M0 ${y + 8}q10.500 5 21 0t21 0 21 0 21 0V104H0z"/>` : ''}</g><path d="M20 20h44c10 4 13 10 13 18v48c0 8-5 12-12 12H19C12 98 7 94 7 86V38c0-8 3-14 13-18z" fill="none" stroke="${g ? '#93a3dc' : '#9db3a9'}" stroke-width="2.500"/><rect x="17" y="8" width="50" height="12" rx="4" fill="${g ? '#6f80bf' : '#17654f'}"/><path d="M16 40v34" stroke="#fff" stroke-opacity=".7" stroke-width="4" stroke-linecap="round"/></svg>`;
   }
 
   function vDay() {
@@ -183,6 +208,15 @@
       ok: () => { const r = { conH: num('ch'), conB: num('cb'), soldH: num('sh'), soldB: num('sb'), cls: num('cl') }, f = { con: num('oc'), five: num('o5'), ra: num('or'), cls: num('ok1'), sold: num('os'), comm: num('om'), bf: [0, 1, 2].map(i => num('of' + i)), bs: [0, 1].map(i => num('og' + i)) }; if (Object.values(f).flat().some(Boolean) || $('#zero') && $('#zero').checked) r.offset = f; st.months[mo] = r; done('บันทึกแล้ว'); }
     });
   }
+  function habitSheet() {
+    const L = st.habits, ics = Object.keys(IC); let ic = 'star';
+    const draw = t => sheet(`<h3>นิสัยประจำวัน</h3>${L.map((h, i) => `<div class="row" style="margin-top:8px">${icon(h.ic)}<input class="box" style="font-size:16px;margin:0" data-hn="${i}" value="${esc(h.name)}" maxlength="40" aria-label="ชื่อนิสัย"><button class="lk del" data-s="rm" data-v="${i}">ลบ</button></div>`).join('')}${L.length < 10 ? `${fld('hn', 'เพิ่มใหม่', t || '', 'maxlength="40" autocomplete="off" placeholder="เช่น ไม่กินหวาน"')}<div class="seg ics">${ics.map(k => `<button data-s="ic" data-v="${k}" class="${k === ic ? 'on' : ''}" aria-label="ไอคอน ${k}" aria-pressed="${k === ic}">${icon(k)}</button>`).join('')}</div>` : ''}${ok}<button class="btn" data-s="x">ปิด</button>`, {
+      ic: v => { keep(); ic = v; draw(val('hn')); }, rm: v => { keep(); const t = val('hn'); L.splice(+v, 1); save(); render(); draw(t); },
+      ok: () => { keep(); const n = val('hn'); if (n) L.push({ id: C.uid(), name: n, ic }); done('บันทึกแล้ว'); }
+    });
+    const keep = () => document.querySelectorAll('[data-hn]').forEach(e => { const v = e.value.trim(); if (v) L[+e.dataset.hn].name = v; });
+    draw();
+  }
   function setSheet() {
     const c = st.cfg, h = [...new Set([...Object.keys(c.prices), ...Object.keys(c.commission)])].map(Number).sort((a, b) => a - b), big = st.lastBackup ? 'สำรองล่าสุด ' + dm(C.iso(new Date(st.lastBackup))) : 'ยังไม่เคยสำรอง';
     sheet(`<h3>ตั้งค่า</h3><div class="box"><b>ข้อมูลอยู่ในเครื่องนี้เท่านั้น</b><p class="mut">${big} · ควรสำรองสัปดาห์ละครั้ง</p><button class="btn pri" data-s="exp">สำรองเป็นไฟล์</button><button class="btn" data-s="paste">วางข้อมูล</button><button class="btn" data-s="file">กู้คืน / นำเข้าไฟล์</button>${poHere() ? '<button class="btn" data-s="po">ดึงจาก Pixel Office ในเครื่องนี้</button>' : ''}</div>` +
@@ -257,7 +291,8 @@
     pt: v => { const p = box().pt.find(x => x.id === v); ptSheet(p, p); }, ptnew: v => ptSheet(null, { mid: v, name: mem(v).name }), name: nameSheet,
     cls: v => { const c = box().cls.find(x => x.id === v); clsSheet(c, c.type); }, clsnew: v => clsSheet(null, v),
     bump: v => { const [k, i, d] = v.split(','); D()[k][i] = Math.max(0, D()[k][i] + Number(d)); save(); render(); },
-    sale: v => saleSheet(D().sold.find(s => s.id === v)), mem: memSheet, bg: () => bgSheet(month), set: setSheet, paste: pasteSheet, inc: () => { showInc = !showInc; render(); }, share, copy, file: pickFile, pohere: importHere,
+    sale: v => saleSheet(D().sold.find(s => s.id === v)), mem: memSheet, bg: () => bgSheet(month), set: setSheet, paste: pasteSheet, habits: habitSheet, bg0: () => bgSheet(C.ym(today())),
+    habit: v => { const T = today(), l = st.hlog[T] = st.hlog[T] || []; const i = l.indexOf(v); if (i < 0) l.push(v); else l.splice(i, 1); if (!l.length) delete st.hlog[T]; save(); render(); if (i < 0 && st.habits.length && st.habits.every(h => l.includes(h.id))) toast('ครบทุกข้อแล้ววันนี้'); }, inc: () => { showInc = !showInc; render(); }, share, copy, file: pickFile, pohere: importHere,
     pull: () => { const p = C.day(st, C.add(date, -1)).tmr, x = D(); p.pt.forEach(e => { const m = mem(e.mid); x.pt.push({ id: C.uid(), mid: e.mid, name: e.name, kind: e.kind, time: e.time, pkgId: (C.pickPkg(st, m, e.kind, date) || {}).id || '' }); }); p.cls.forEach(e => x.cls.push({ id: C.uid(), type: e.type, time: e.time })); save(); render(); toast('ใส่ให้แล้ว ใครไม่ได้มาให้แตะแล้วเอาออก'); },
     fix: v => { if (v === 'bg') return bgSheet(C.ym(date)); tab = 0; const x = C.day(st, date); scope = v === 'time' && ![...x.pt, ...x.cls].some(p => !p.time) ? 'tmr' : 'today'; render(); },
     unsent: () => { const x = D(); delete x.sentAt; delete x.sentText; save(); render(); }, off: v => { st.days[v] = Object.assign(C.emptyDay(), st.days[v], { off: true }); save(); render(); }, open: v => { date = v; scope = 'today'; tab = 0; render(); $('#view').scrollTop = 0; }
@@ -271,6 +306,7 @@
   });
   $('#app').addEventListener('input', e => { if (e.target.id === 'q') { q = e.target.value; $('#ml').innerHTML = memList(); } });
   document.addEventListener('visibilitychange', () => { if (document.hidden) { showInc = false; return; } checkUpd(); const t = today(); if (t !== dayWas) { if (date === dayWas) { date = t; scope = 'today'; } month = C.ym(t); dayWas = t; } if (!$('#scrim').classList.contains('open')) render(); });
+  setInterval(() => { if (tab === 4 && !document.hidden && !$('#scrim').classList.contains('open')) render(); }, 60000);
   // เปิดไว้สองหน้าต่าง: ใช้ข้อมูลล่าสุด ไม่เขียนทับกัน
   window.addEventListener('storage', e => { if (e.key === KEY && e.newValue) { try { const s = C.restore(JSON.parse(e.newValue)); if (s) { st = s; close(); render(); } } catch (x) { /* ข้าม */ } } });
   render(); checkUpd();

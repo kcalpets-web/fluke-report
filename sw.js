@@ -1,7 +1,7 @@
 // เปลี่ยน VERSION ทุกครั้งที่ปล่อย (ต้องตรงกับ VER ใน js/app.js) · ล้างเฉพาะแคชของแอพนี้ เพราะโดเมนเดียวกับแอพอื่น
-const VERSION = 'fluke-1.3.0';
+const VERSION = 'fluke-1.4.0';
 const W = [400, 500, 600, 700].flatMap(w => ['fonts/thai-' + w + '.woff2', 'fonts/latin-' + w + '.woff2']);
-const SHELL = ['./', 'index.html', 'css/style.css', 'js/core.js', 'js/app.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/apple-touch-icon.png', ...W];
+const SHELL = ['./', 'index.html', 'css/style.css', 'js/core.js', 'js/scene.js', 'js/app.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/apple-touch-icon.png', ...W];
 self.addEventListener('install', e => e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('fluke-') && x !== VERSION).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
