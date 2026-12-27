@@ -60,3 +60,4 @@ label{display:block;font-size:14px;color:var(--mut);margin-top:10px}label input:
 @keyframes dr{to{transform:translateX(26px)}}@keyframes tw{50%{opacity:.25}}
 .cl1{animation:dr 24s ease-in-out infinite alternate}.cl2{animation:dr 34s ease-in-out infinite alternate-reverse}.tw{animation:tw 4s ease-in-out infinite}
 @media(prefers-reduced-motion:reduce){.cl1,.cl2,.tw{animation:none}}
+#eq:not(:empty){margin-top:8px;color:var(--ink);font-weight:500}
