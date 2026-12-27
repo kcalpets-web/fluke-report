@@ -128,6 +128,17 @@
     const adj = gap * n(st.cfg.classAdj), cls = adj >= 0 || final ? adj : 0;
     return { noRate: !n(r.pt), est: est > 0, teach, comm, cls, pending: adj < 0 && !final ? -adj : 0, total: teach + comm + cls };
   }
+  // บาทต่อชั่วโมงของ BG: ค่าที่ผู้ใช้ใส่ หรือเดือนล่าสุดที่มีครบทั้งชั่วโมงและบาท
+  function bgRate(st) {
+    if (n(st.cfg.bgRate)) return n(st.cfg.bgRate);
+    const k = Object.keys(st.months).filter(m => n(st.months[m].conH) && n(st.months[m].conB)).sort().pop();
+    return k ? Math.round(st.months[k].conB / st.months[k].conH) : 0;
+  }
+  // เป้าชั่วโมงสอน: ใช้ชั่วโมงจริงก่อน ถ้ามีแต่ยอดบาทให้ประมาณ (ไม่เอาค่าประมาณไปใส่ในฟอร์ม)
+  function conGoal(st, month) {
+    const m = st.months[month] || {}, r = bgRate(st);
+    return n(m.conH) ? { h: n(m.conH), est: false } : n(m.conB) && r ? { h: Math.round(n(m.conB) / r), est: true } : { h: 0, est: false };
+  }
   const isOff = (st, d) => !!(st.cfg.week[parse(d).getDay()] || {}).off || !!(st.days[d] && st.days[d].off);
 
   function overview(st, month, today) {
@@ -138,7 +149,7 @@
     let work = 0;
     if (cur) for (let d = dayNo + 1; d <= N; d++) if (!isOff(st, month + '-' + pad(d))) work++;
     const goal = (done, target) => ({ done, target: n(target), pct: n(target) ? done / n(target) * 100 : 0, rem: Math.max(0, n(target) - done), gap: done - n(target) * dayNo / N });
-    const con = goal(t.con, m.conH), sold = goal(t.sold, m.soldB), cls = goal(t.cls, m.cls);
+    const cg = conGoal(st, month), con = Object.assign(goal(t.con, cg.h), { est: cg.est }), sold = goal(t.sold, m.soldB), cls = goal(t.cls, m.cls);
     const todo = [], per = v => work ? Math.ceil(v / work * 10) / 10 : 0;
     if (cur) {
       if (con.rem) todo.push(work ? 'สอนอีก ' + fmt(con.rem) + ' ชม. ใน ' + work + ' วันทำงาน เฉลี่ยวันละ ' + fmt(per(con.rem)) : 'สอนยังขาดอีก ' + fmt(con.rem) + ' ชม.');
@@ -165,7 +176,7 @@
   function check(st, date) {
     const x = day(st, date), m = st.months[ym(date)] || {}, w = [];
     const nt = [...x.pt, ...x.cls, ...x.tmr.pt, ...x.tmr.cls].filter(p => !p.time).length;
-    if (!m.conH || !m.soldB) w.push({ k: 'bg', t: 'ยังไม่ได้ใส่ BG ของเดือนนี้' });
+    if (!m.conH && m.conB && m.soldB) w.push({ k: 'bg', t: 'Con BG ยังไม่มีชั่วโมง ในฟอร์มจะขึ้นแต่ยอดบาท' }); else if (!m.conH || !m.soldB) w.push({ k: 'bg', t: 'ยังไม่ได้ใส่ BG ของเดือนนี้' });
     if (needCarry(st, ym(date))) w.push({ k: 'bg', t: 'ยังไม่ได้ใส่ยอดยกมา MTD นับจากวันที่ ' + Number(st.start.slice(8)) });
     if (nt) w.push({ k: 'time', t: nt + ' รายการยังไม่ใส่เวลา' });
     const np = x.pt.filter(p => p.kind !== 'RA' && !p.pkgId && !p.old).length;
@@ -233,5 +244,5 @@
     for (const d in st.days) { if (!isDate(d)) { delete st.days[d]; continue; } st.days[d] = Object.assign(emptyDay(), st.days[d]); }
     return st;
   }
-  return { bgParse, streak, agenda, CLASSES, TIERS, uid, n, pad, iso, parse, add, ym, dim, diff, isDate, fmt, byTime, emptyDay, fresh, day, hasWork, used, left, pickPkg, memberInfo, totals, fluke, income, isOff, overview, pending, check, needCarry, commPct, mergeSettings, fromPixel, restore };
+  return { bgRate, conGoal, bgParse, streak, agenda, CLASSES, TIERS, uid, n, pad, iso, parse, add, ym, dim, diff, isDate, fmt, byTime, emptyDay, fresh, day, hasWork, used, left, pickPkg, memberInfo, totals, fluke, income, isOff, overview, pending, check, needCarry, commPct, mergeSettings, fromPixel, restore };
 });
