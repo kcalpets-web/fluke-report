@@ -45,6 +45,27 @@
     if (shiftOf(st, d).off) return [];
     const u = st.cfg.usualClass[parse(d).getDay()] || {}; return Object.keys(u).map(type => ({ type, time: u[type] })).sort(byTime);
   }
+  // ตรวจวันเดียว: งานในวันหยุด · นอกเวลากะ · เวลาชนกัน · ยังไม่ใส่เวลา/กะ (ใช้ของที่บันทึกจริงก่อน ถ้าไม่มีใช้แผน)
+  function conflicts(st, d) {
+    const x = day(st, d), t = day(st, add(d, -1)).tmr, pt = hasWork(x) ? x.pt : t.pt, cls = x.cls.length ? x.cls : t.cls.length ? t.cls : clsPlan(st, d), sh = shiftOf(st, d), out = [];
+    const min = v => { const [h, m] = v.split(':').map(Number); return h * 60 + m; }, hm = m => Math.floor(m / 60) + ':' + pad(m % 60);
+    const L = [...cls.map(c => ({ n: 'คลาส ' + c.type, t: c.time, len: c.type === 'LMP' ? 45 : 60 })), ...pt.map(p => ({ n: p.name + ' (' + p.kind + ')', t: p.time, len: 60 }))].sort((a, b) => (a.t || '99').localeCompare(b.t || '99'));
+    if (!L.length) return out;
+    const span = ((SHIFTS[sh.code] && sh.own ? SHIFTS[sh.code] : sh.text).match(/(\d{1,2}:\d{2})\D+(\d{1,2}:\d{2})/) || (SHIFTS[sh.code] || '').match(/(\d{1,2}:\d{2})\D+(\d{1,2}:\d{2})/) || []).slice(1).map(min);
+    if (sh.off || x.off) out.push((x.off ? 'ลา/หยุด' : sh.text) + ' แต่มี ' + L.map(i => i.n + (i.t ? ' ' + hm(min(i.t)) : '')).join(', '));
+    else if (!span.length) out.push('ยังไม่ได้ใส่กะ แต่มี ' + L.length + ' รายการ');
+    L.forEach((i, k) => {
+      if (!i.t) { out.push(i.n + ' ยังไม่ใส่เวลา'); return; }
+      const a = min(i.t), b = a + i.len;
+      if (!(sh.off || x.off) && span.length) {
+        if (a < span[0]) out.push(i.n + ' ' + hm(a) + ' ก่อนเข้ากะ (เข้า ' + hm(span[0]) + ')');
+        else if (a >= span[1]) out.push(i.n + ' ' + hm(a) + ' หลังเลิกกะ (เลิก ' + hm(span[1]) + ')');
+        else if (b > span[1]) out.push(i.n + ' ' + hm(a) + '–' + hm(b) + ' จบหลังเลิกกะ (เลิก ' + hm(span[1]) + ')');
+      }
+      for (const j of L.slice(k + 1)) if (j.t && min(j.t) < b) out.push(i.n + ' ' + hm(a) + ' ชนกับ ' + j.n + ' ' + hm(min(j.t)));
+    });
+    return out;
+  }
   // สิ่งที่คาดว่าจะทำในวันนั้น: นัดที่จดไว้เมื่อวาน + คลาสตามตาราง
   function planned(st, d) { const t = day(st, add(d, -1)).tmr; return { pt: t.pt, cls: t.cls.length ? t.cls : clsPlan(st, d) }; }
   // repeat = ใช้กับวันเดียวกันของทุกสัปดาห์จนสิ้นเดือน · v = null คือกลับไปใช้แบบประจำสัปดาห์
@@ -268,5 +289,5 @@
     for (const d in st.days) { if (!isDate(d)) { delete st.days[d]; continue; } st.days[d] = Object.assign(emptyDay(), st.days[d]); }
     return st;
   }
-  return { SHIFTS, OFFS, shiftOf, clsPlan, planned, setPlan, bgRate, conGoal, bgParse, streak, agenda, CLASSES, TIERS, uid, n, pad, iso, parse, add, ym, dim, diff, isDate, fmt, byTime, emptyDay, fresh, day, hasWork, used, left, pickPkg, memberInfo, totals, fluke, income, isOff, overview, pending, check, needCarry, commPct, mergeSettings, fromPixel, restore };
+  return { conflicts, SHIFTS, OFFS, shiftOf, clsPlan, planned, setPlan, bgRate, conGoal, bgParse, streak, agenda, CLASSES, TIERS, uid, n, pad, iso, parse, add, ym, dim, diff, isDate, fmt, byTime, emptyDay, fresh, day, hasWork, used, left, pickPkg, memberInfo, totals, fluke, income, isOff, overview, pending, check, needCarry, commPct, mergeSettings, fromPixel, restore };
 });
