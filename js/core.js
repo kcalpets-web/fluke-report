@@ -21,7 +21,7 @@
   const emptyDay = () => ({ pt: [], cls: [], bf: [0, 0, 0], bs: [0, 0], sold: [], other: [], tmr: { pt: [], cls: [], other: [] } });
   const HABITS = [['h1', 'ดื่มน้ำ 8 แก้ว', 'water'], ['h2', 'ออกกำลังกายของตัวเอง', 'gym'], ['h3', 'ยืดเหยียด 10 นาที', 'body'], ['h4', 'อ่านหรือเรียนรู้ 10 นาที', 'book'], ['h5', 'นอนพอ 7 ชั่วโมง', 'moon']];
   const fresh = today => ({
-    habits: HABITS.map(([id, name, ic]) => ({ id, name, ic })), hlog: {}, plan: {},
+    habits: HABITS.map(([id, name, ic]) => ({ id, name, ic })), hlog: {}, plan: {}, promos: [],
     kind: 'fluke-report', ver: 1, start: today || iso(new Date()), members: [], days: {}, months: {},
     cfg: { rate: { pt: 0, fivestar: 0, bf3: 0 }, classAdj: 0, commission: {}, prices: {}, usualClass: {}, week: {}, classes: CLASSES.map(type => ({ type, min: type === 'LMP' ? 45 : 60 })) }, lastBackup: ''
   });
@@ -33,6 +33,24 @@
     const has = d => { const l = st.hlog[d] || []; return id ? l.includes(id) : l.length > 0; };
     let d = has(today) ? today : add(today, -1), k = 0; while (has(d)) { k++; d = add(d, -1); } return k;
   }
+  // ---------- วันเกิด: เก็บ 'MM-DD' ไม่เก็บปี · โปรโมชั่น: {id,name,from,to,who,min,max,off,pct,gift,note,con} ----------
+  const WHO = { any: 'ทุกคน', new: 'ลูกค้าใหม่', renew: 'ต่อแพ็กเกจ', bday: 'เกิดเดือนนี้', start: 'Get Start' };
+  const isBd = s => /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(s || '') && Number(s.slice(3)) <= dim('2028-' + s.slice(0, 2));
+  function bdayOn(st, d) {
+    const k = d.slice(5), leap = k === '02-28' && dim(ym(d)) === 28; return st.members.filter(m => m.bd === k || leap && m.bd === '02-29');
+  }
+  const promosOn = (st, d) => st.promos.filter(p => p.from <= d && d <= p.to);
+  // โปรที่เข้าเงื่อนไขของการขายนี้ (con = รางวัลพนักงาน, prod = สินค้าอื่น ไม่เอามาคิดราคา)
+  function promosFor(st, { date, hrs, m, isNew }) {
+    return promosOn(st, date).filter(p => !p.con && !p.prod && (p.off || p.pct) && hrs >= (p.min || 0) && hrs <= (p.max || 9999) &&
+      !(p.who === 'new' && !isNew) && !(p.who === 'renew' && isNew) && !(p.who === 'bday' && m && m.bd && m.bd.slice(0, 2) !== date.slice(5, 7)))
+      .sort((a, b) => (b.off || 0) - (a.off || 0));
+  }
+  const promoPrice = (p, list) => Math.max(0, Math.round((p.pct ? list * (1 - p.pct / 100) : list - p.off) * 100) / 100);
+  function cleanPromos(l) {
+    return arr(l).filter(p => p && str(p.name) && isDate(p.from) && isDate(p.to) && p.from <= p.to).map(p => ({ id: str(p.id) || uid(), name: str(p.name), from: p.from, to: p.to, who: WHO[p.who] ? p.who : 'any', min: n(p.min), max: n(p.max), off: n(p.off), pct: Math.min(100, n(p.pct)), gift: str(p.gift), note: str(p.note), prod: str(p.prod), con: n(p.con) }));
+  }
+
   // ---------- รายการคลาส (ผู้ใช้เพิ่มเองได้) · ชื่อคลาสเป็นตัวอ้างอิงในตารางและรายงานประจำวัน ----------
   const clsName = v => str(v).replace(/\s+/g, ' ').trim().slice(0, 16);
   const clsMin = (st, type) => n((st.cfg.classes.find(c => c.type === type) || {}).min) || 60;
@@ -174,7 +192,9 @@
     if (!Object.values(c.week).some(w => w.off || w.text)) c.week = f.week || {};
     const addM = !s.members.length; if (addM) s.members = members;
     const pl = cleanPlan(o.plan); Object.assign(s.plan, pl);
-    return { st: s, plan: Object.keys(pl).length, members: addM ? s.members.length : 0 };
+    const pr = cleanPromos(o.promos); s.promos = s.promos.filter(p => !pr.some(q => q.id === p.id)).concat(pr);
+    let bd = 0; for (const k in o.bdays || {}) { const m = s.members.find(x => x.name.toLowerCase() === k.toLowerCase()); if (m && isBd(o.bdays[k])) { m.bd = o.bdays[k]; bd++; } }
+    return { st: s, promos: pr.length, bd, plan: Object.keys(pl).length, members: addM ? s.members.length : 0 };
   }
 
   // รายได้: ระหว่างเดือนยังไม่หักคลาสที่ขาด (final=true เมื่อถึงวันสุดท้ายหรือเดือนที่จบแล้ว)
@@ -300,10 +320,10 @@
   function restore(o) {
     if (!o || o.kind !== 'fluke-report' || o.ver !== 1 || !Array.isArray(o.members) || !o.days || typeof o.days !== 'object') return null;
     const st = Object.assign(fresh(), o); st.months = o.months || {}; if (!Array.isArray(st.habits)) st.habits = []; if (!st.hlog || typeof st.hlog !== 'object') st.hlog = {}; st.plan = cleanPlan(st.plan);
-    st.cfg = Object.assign(fresh().cfg, o.cfg);
+    st.cfg = Object.assign(fresh().cfg, o.cfg); st.promos = cleanPromos(st.promos); st.members.forEach(m => { if (!isBd(m.bd)) delete m.bd; });
     st.cfg.classes = arr(st.cfg.classes).filter(c => c && clsName(c.type)).map(c => ({ type: clsName(c.type), min: n(c.min) || 60 }));
     for (const d in st.days) { if (!isDate(d)) { delete st.days[d]; continue; } st.days[d] = Object.assign(emptyDay(), st.days[d]); }
     return st;
   }
-  return { clsMin, clsName, addClass, renameClass, conflicts, SHIFTS, OFFS, shiftOf, clsPlan, planned, setPlan, bgRate, conGoal, bgParse, streak, agenda, CLASSES, TIERS, uid, n, pad, iso, parse, add, ym, dim, diff, isDate, fmt, byTime, emptyDay, fresh, day, hasWork, used, left, pickPkg, memberInfo, totals, fluke, income, isOff, overview, pending, check, needCarry, commPct, mergeSettings, fromPixel, restore };
+  return { WHO, isBd, bdayOn, promosOn, promosFor, promoPrice, clsMin, clsName, addClass, renameClass, conflicts, SHIFTS, OFFS, shiftOf, clsPlan, planned, setPlan, bgRate, conGoal, bgParse, streak, agenda, CLASSES, TIERS, uid, n, pad, iso, parse, add, ym, dim, diff, isDate, fmt, byTime, emptyDay, fresh, day, hasWork, used, left, pickPkg, memberInfo, totals, fluke, income, isOff, overview, pending, check, needCarry, commPct, mergeSettings, fromPixel, restore };
 });

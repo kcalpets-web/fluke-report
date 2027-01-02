@@ -65,3 +65,4 @@ label{display:block;font-size:14px;color:var(--mut);margin-top:10px}label input:
 .cal .bad{background:#f9d5cf;border:2px solid #c0392b;position:relative}.cal .bad::after{content:'!';position:absolute;top:1px;right:5px;font-weight:700;font-size:13px;color:#8c2318}.cal .bad b,.cal .bad small{color:#7a1c12}
 .box.red{background:#fbe3df;border-color:#e0a39a;color:#7a1c12;margin-bottom:8px}
 .cal button{overflow:hidden}.cal i{max-width:96%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cal em{font-style:normal;font-size:12px;line-height:1.3}.cal .pr{text-decoration:underline;text-decoration-thickness:2.5px;text-underline-offset:2px;text-decoration-color:#d9822b;font-weight:600}.seg.col button{flex:1 0 100%;text-align:left;padding:8px 12px}
