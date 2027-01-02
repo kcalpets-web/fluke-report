@@ -23,7 +23,7 @@
   const fresh = today => ({
     habits: HABITS.map(([id, name, ic]) => ({ id, name, ic })), hlog: {}, plan: {},
     kind: 'fluke-report', ver: 1, start: today || iso(new Date()), members: [], days: {}, months: {},
-    cfg: { rate: { pt: 0, fivestar: 0, bf3: 0 }, classAdj: 0, commission: {}, prices: {}, usualClass: {}, week: {} }, lastBackup: ''
+    cfg: { rate: { pt: 0, fivestar: 0, bf3: 0 }, classAdj: 0, commission: {}, prices: {}, usualClass: {}, week: {}, classes: CLASSES.map(type => ({ type, min: type === 'LMP' ? 45 : 60 })) }, lastBackup: ''
   });
   const day = (st, d) => st.days[d] || emptyDay();
   const hasWork = d => !!d && (d.pt.length + d.cls.length + d.sold.length > 0 || d.bf.some(Boolean) || d.bs.some(Boolean));
@@ -33,6 +33,20 @@
     const has = d => { const l = st.hlog[d] || []; return id ? l.includes(id) : l.length > 0; };
     let d = has(today) ? today : add(today, -1), k = 0; while (has(d)) { k++; d = add(d, -1); } return k;
   }
+  // ---------- รายการคลาส (ผู้ใช้เพิ่มเองได้) · ชื่อคลาสเป็นตัวอ้างอิงในตารางและรายงานประจำวัน ----------
+  const clsName = v => str(v).replace(/\s+/g, ' ').trim().slice(0, 16);
+  const clsMin = (st, type) => n((st.cfg.classes.find(c => c.type === type) || {}).min) || 60;
+  const hasClass = (st, name, but) => st.cfg.classes.some(c => c.type !== but && c.type.toLowerCase() === name.toLowerCase());
+  function addClass(st, name, min) {
+    const type = clsName(name); if (!type || hasClass(st, type)) return ''; st.cfg.classes.push({ type, min: Math.min(300, Math.round(n(min))) || 60 }); return type;
+  }
+  function renameClass(st, from, name) {
+    const to = clsName(name), c = st.cfg.classes.find(x => x.type === from); if (!c || !to || hasClass(st, to, from)) return false; if (to === from) return true;
+    c.type = to; const fix = l => l.forEach(x => { if (x.type === from) x.type = to; });
+    for (const d in st.plan) fix(st.plan[d].c); for (const d in st.days) { fix(st.days[d].cls); fix(st.days[d].tmr.cls); }
+    for (const w in st.cfg.usualClass) { const u = st.cfg.usualClass[w]; if (from in u) { u[to] = u[from]; delete u[from]; } } return true;
+  }
+
   // ---------- ตารางทั้งเดือน: plan[วันที่] = {s: กะ, c: [{type,time}]} · วันที่ไม่ได้ใส่ใช้แบบประจำสัปดาห์ ----------
   const SHIFTS = { A: '5:45–14:45', B: '7:45–16:45', C: '8:00–17:00', E: '9:00–18:00', F: '10:00–19:00', J: '11:00–20:00', G: '12:00–21:00', H: '13:00–22:00' };
   const OFFS = { OFF: 'วันหยุด', AL: 'ลาพักร้อน', PH: 'หยุดนักขัตฤกษ์' };
@@ -49,7 +63,7 @@
   function conflicts(st, d) {
     const x = day(st, d), t = day(st, add(d, -1)).tmr, pt = hasWork(x) ? x.pt : t.pt, cls = x.cls.length ? x.cls : t.cls.length ? t.cls : clsPlan(st, d), sh = shiftOf(st, d), out = [];
     const min = v => { const [h, m] = v.split(':').map(Number); return h * 60 + m; }, hm = m => Math.floor(m / 60) + ':' + pad(m % 60);
-    const L = [...cls.map(c => ({ n: 'คลาส ' + c.type, t: c.time, len: c.type === 'LMP' ? 45 : 60 })), ...pt.map(p => ({ n: p.name + ' (' + p.kind + ')', t: p.time, len: 60 }))].sort((a, b) => (a.t || '99').localeCompare(b.t || '99'));
+    const L = [...cls.map(c => ({ n: 'คลาส ' + c.type, t: c.time, len: clsMin(st, c.type) })), ...pt.map(p => ({ n: p.name + ' (' + p.kind + ')', t: p.time, len: 60 }))].sort((a, b) => (a.t || '99').localeCompare(b.t || '99'));
     if (!L.length) return out;
     const span = ((SHIFTS[sh.code] && sh.own ? SHIFTS[sh.code] : sh.text).match(/(\d{1,2}:\d{2})\D+(\d{1,2}:\d{2})/) || (SHIFTS[sh.code] || '').match(/(\d{1,2}:\d{2})\D+(\d{1,2}:\d{2})/) || []).slice(1).map(min);
     if (sh.off || x.off) out.push((x.off ? 'ลา/หยุด' : sh.text) + ' แต่มี ' + L.map(i => i.n + (i.t ? ' ' + hm(min(i.t)) : '')).join(', '));
@@ -73,7 +87,7 @@
     let k = 0; for (let x = d; ym(x) === ym(d); x = add(x, 7)) { if (v) st.plan[x] = JSON.parse(JSON.stringify(v)); else delete st.plan[x]; k++; if (!repeat) break; } return k;
   }
   function cleanPlan(o) {
-    const r = {}; for (const d in o || {}) if (isDate(d) && o[d]) r[d] = { s: SHIFTS[o[d].s] || OFFS[o[d].s] ? o[d].s : '', c: arr(o[d].c).map(c => Array.isArray(c) ? { type: c[0], time: c[1] } : c).filter(c => c && CLASSES.includes(c.type)).map(c => ({ type: c.type, time: time(c.time) })) }; return r;
+    const r = {}; for (const d in o || {}) if (isDate(d) && o[d]) r[d] = { s: SHIFTS[o[d].s] || OFFS[o[d].s] ? o[d].s : '', c: arr(o[d].c).map(c => Array.isArray(c) ? { type: c[0], time: c[1] } : c).filter(c => c && clsName(c.type)).map(c => ({ type: clsName(c.type), time: time(c.time) })) }; return r;
   }
 
   // รายการของวัน: ถ้ายังไม่กรอก ใช้สิ่งที่วางแผนไว้
@@ -285,9 +299,11 @@
   }
   function restore(o) {
     if (!o || o.kind !== 'fluke-report' || o.ver !== 1 || !Array.isArray(o.members) || !o.days || typeof o.days !== 'object') return null;
-    const st = Object.assign(fresh(), o); st.months = o.months || {}; if (!Array.isArray(st.habits)) st.habits = []; if (!st.hlog || typeof st.hlog !== 'object') st.hlog = {}; st.plan = cleanPlan(st.plan); st.cfg = Object.assign(fresh().cfg, o.cfg);
+    const st = Object.assign(fresh(), o); st.months = o.months || {}; if (!Array.isArray(st.habits)) st.habits = []; if (!st.hlog || typeof st.hlog !== 'object') st.hlog = {}; st.plan = cleanPlan(st.plan);
+    st.cfg = Object.assign(fresh().cfg, o.cfg);
+    st.cfg.classes = arr(st.cfg.classes).filter(c => c && clsName(c.type)).map(c => ({ type: clsName(c.type), min: n(c.min) || 60 }));
     for (const d in st.days) { if (!isDate(d)) { delete st.days[d]; continue; } st.days[d] = Object.assign(emptyDay(), st.days[d]); }
     return st;
   }
-  return { conflicts, SHIFTS, OFFS, shiftOf, clsPlan, planned, setPlan, bgRate, conGoal, bgParse, streak, agenda, CLASSES, TIERS, uid, n, pad, iso, parse, add, ym, dim, diff, isDate, fmt, byTime, emptyDay, fresh, day, hasWork, used, left, pickPkg, memberInfo, totals, fluke, income, isOff, overview, pending, check, needCarry, commPct, mergeSettings, fromPixel, restore };
+  return { clsMin, clsName, addClass, renameClass, conflicts, SHIFTS, OFFS, shiftOf, clsPlan, planned, setPlan, bgRate, conGoal, bgParse, streak, agenda, CLASSES, TIERS, uid, n, pad, iso, parse, add, ym, dim, diff, isDate, fmt, byTime, emptyDay, fresh, day, hasWork, used, left, pickPkg, memberInfo, totals, fluke, income, isOff, overview, pending, check, needCarry, commPct, mergeSettings, fromPixel, restore };
 });
