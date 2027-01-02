@@ -21,7 +21,7 @@
   const emptyDay = () => ({ pt: [], cls: [], bf: [0, 0, 0], bs: [0, 0], sold: [], other: [], tmr: { pt: [], cls: [], other: [] } });
   const HABITS = [['h1', 'ดื่มน้ำ 8 แก้ว', 'water'], ['h2', 'ออกกำลังกายของตัวเอง', 'gym'], ['h3', 'ยืดเหยียด 10 นาที', 'body'], ['h4', 'อ่านหรือเรียนรู้ 10 นาที', 'book'], ['h5', 'นอนพอ 7 ชั่วโมง', 'moon']];
   const fresh = today => ({
-    habits: HABITS.map(([id, name, ic]) => ({ id, name, ic })), hlog: {},
+    habits: HABITS.map(([id, name, ic]) => ({ id, name, ic })), hlog: {}, plan: {},
     kind: 'fluke-report', ver: 1, start: today || iso(new Date()), members: [], days: {}, months: {},
     cfg: { rate: { pt: 0, fivestar: 0, bf3: 0 }, classAdj: 0, commission: {}, prices: {}, usualClass: {}, week: {} }, lastBackup: ''
   });
@@ -33,9 +33,31 @@
     const has = d => { const l = st.hlog[d] || []; return id ? l.includes(id) : l.length > 0; };
     let d = has(today) ? today : add(today, -1), k = 0; while (has(d)) { k++; d = add(d, -1); } return k;
   }
-  // รายการของวัน: ถ้ายังไม่กรอก ใช้นัดที่จดไว้เมื่อวาน
+  // ---------- ตารางทั้งเดือน: plan[วันที่] = {s: กะ, c: [{type,time}]} · วันที่ไม่ได้ใส่ใช้แบบประจำสัปดาห์ ----------
+  const SHIFTS = { A: '5:45–14:45', B: '7:45–16:45', C: '8:00–17:00', E: '9:00–18:00', F: '10:00–19:00', J: '11:00–20:00', G: '12:00–21:00', H: '13:00–22:00' };
+  const OFFS = { OFF: 'วันหยุด', AL: 'ลาพักร้อน', PH: 'หยุดนักขัตฤกษ์' };
+  function shiftOf(st, d) {
+    const p = st.plan[d]; if (p && p.s) return OFFS[p.s] ? { code: p.s, off: true, text: OFFS[p.s], own: true } : { code: p.s, off: false, text: p.s + ' ' + (SHIFTS[p.s] || ''), own: true };
+    const w = st.cfg.week[parse(d).getDay()] || {}; return { code: w.off ? 'OFF' : ((w.text || '').match(/^[A-Z](?![A-Za-z])/) || [''])[0], off: !!w.off, text: w.off ? OFFS.OFF : w.text || '', own: false };
+  }
+  function clsPlan(st, d) {
+    if (st.plan[d]) return st.plan[d].c.slice().sort(byTime);
+    if (shiftOf(st, d).off) return [];
+    const u = st.cfg.usualClass[parse(d).getDay()] || {}; return Object.keys(u).map(type => ({ type, time: u[type] })).sort(byTime);
+  }
+  // สิ่งที่คาดว่าจะทำในวันนั้น: นัดที่จดไว้เมื่อวาน + คลาสตามตาราง
+  function planned(st, d) { const t = day(st, add(d, -1)).tmr; return { pt: t.pt, cls: t.cls.length ? t.cls : clsPlan(st, d) }; }
+  // repeat = ใช้กับวันเดียวกันของทุกสัปดาห์จนสิ้นเดือน · v = null คือกลับไปใช้แบบประจำสัปดาห์
+  function setPlan(st, d, v, repeat) {
+    let k = 0; for (let x = d; ym(x) === ym(d); x = add(x, 7)) { if (v) st.plan[x] = JSON.parse(JSON.stringify(v)); else delete st.plan[x]; k++; if (!repeat) break; } return k;
+  }
+  function cleanPlan(o) {
+    const r = {}; for (const d in o || {}) if (isDate(d) && o[d]) r[d] = { s: SHIFTS[o[d].s] || OFFS[o[d].s] ? o[d].s : '', c: arr(o[d].c).map(c => Array.isArray(c) ? { type: c[0], time: c[1] } : c).filter(c => c && CLASSES.includes(c.type)).map(c => ({ type: c.type, time: time(c.time) })) }; return r;
+  }
+
+  // รายการของวัน: ถ้ายังไม่กรอก ใช้สิ่งที่วางแผนไว้
   function agenda(st, d) {
-    let x = day(st, d), plan = false; if (!x.pt.length && !x.cls.length) { x = day(st, add(d, -1)).tmr; plan = true; }
+    let x = day(st, d), plan = false; if (!x.pt.length && !x.cls.length) { x = planned(st, d); plan = true; }
     return { plan, list: [...x.pt.map(p => ({ time: p.time, name: p.name, tag: p.kind })), ...x.cls.map(c => ({ time: c.time, name: 'คลาส ' + c.type, tag: 'คลาส' }))].sort(byTime) };
   }
 
@@ -116,7 +138,8 @@
     if (!Object.keys(c.usualClass).length) c.usualClass = f.usualClass || {};
     if (!Object.values(c.week).some(w => w.off || w.text)) c.week = f.week || {};
     const addM = !s.members.length; if (addM) s.members = members;
-    return { st: s, members: addM ? s.members.length : 0 };
+    const pl = cleanPlan(o.plan); Object.assign(s.plan, pl);
+    return { st: s, plan: Object.keys(pl).length, members: addM ? s.members.length : 0 };
   }
 
   // รายได้: ระหว่างเดือนยังไม่หักคลาสที่ขาด (final=true เมื่อถึงวันสุดท้ายหรือเดือนที่จบแล้ว)
@@ -139,14 +162,15 @@
     const m = st.months[month] || {}, r = bgRate(st);
     return n(m.conH) ? { h: n(m.conH), est: false } : n(m.conB) && r ? { h: Math.round(n(m.conB) / r), est: true } : { h: 0, est: false };
   }
-  const isOff = (st, d) => !!(st.cfg.week[parse(d).getDay()] || {}).off || !!(st.days[d] && st.days[d].off);
+  const isOff = (st, d) => shiftOf(st, d).off || !!(st.days[d] && st.days[d].off);
 
   function overview(st, month, today) {
     const cur = month === ym(today), N = dim(month), m = st.months[month] || {}, t = totals(st, month);
     const dayNo = cur ? Number(today.slice(8)) : month < ym(today) ? N : 0;
     let c = n((m.offset || {}).con); const line = [c];
     for (let d = 1; d <= dayNo; d++) { const x = st.days[month + '-' + pad(d)]; if (x) c += x.pt.filter(p => p.kind !== 'RA').length; line.push(c); }
-    let work = 0;
+    let work = 0, clsNext = 0;
+    if (cur) for (let d = dayNo; d <= N; d++) { const k = month + '-' + pad(d); if (d > dayNo || !day(st, k).cls.length) clsNext += clsPlan(st, k).length; }
     if (cur) for (let d = dayNo + 1; d <= N; d++) if (!isOff(st, month + '-' + pad(d))) work++;
     const goal = (done, target) => ({ done, target: n(target), pct: n(target) ? done / n(target) * 100 : 0, rem: Math.max(0, n(target) - done), gap: done - n(target) * dayNo / N });
     const cg = conGoal(st, month), con = Object.assign(goal(t.con, cg.h), { est: cg.est }), sold = goal(t.sold, m.soldB), cls = goal(t.cls, m.cls);
@@ -154,12 +178,12 @@
     if (cur) {
       if (con.rem) todo.push(work ? 'สอนอีก ' + fmt(con.rem) + ' ชม. ใน ' + work + ' วันทำงาน เฉลี่ยวันละ ' + fmt(per(con.rem)) : 'สอนยังขาดอีก ' + fmt(con.rem) + ' ชม.');
       if (sold.rem) todo.push('ขายอีก ฿' + fmt(sold.rem) + ' จึงครบเป้า');
-      if (cls.rem) todo.push('คลาสขาดอีก ' + fmt(cls.rem) + ' ก่อนสิ้นเดือน');
+      if (cls.rem) todo.push('คลาสขาดอีก ' + fmt(cls.rem) + (!clsNext ? ' ก่อนสิ้นเดือน' : clsNext >= cls.rem ? ' · ตารางที่เหลือมี ' + clsNext + ' คลาส ครบเป้าพอดีหรือเกิน' : ' · ตารางที่เหลือมีแค่ ' + clsNext + ' คลาส ต้องหาเพิ่มอีก ' + (cls.rem - clsNext)));
       st.members.map(x => ({ x, i: memberInfo(st, x, today) })).filter(r => r.i.flag).slice(0, 4).forEach(({ x, i }) =>
         todo.push(i.text === 'หมดอายุแล้ว' ? x.name + ' แพ็กเกจหมดอายุ แต่ยังเหลือ ' + fmt(i.total) + ' ชม.' : i.flag === 'w' ? 'ชวน ' + x.name + ' มาใช้ ' + fmt(i.total) + ' ชม. ก่อนหมดอายุ (' + i.text + ')' : 'ชวน ' + x.name + ' ต่อแพ็กเกจ เหลือ ' + fmt(Math.max(0, i.total)) + ' ชม.'));
     }
     const from = m.offset && ym(st.start) === month ? Math.min(dayNo, Number(st.start.slice(8)) - 1) : 0;   // ก่อนวันเริ่มใช้ไม่มีข้อมูลรายวัน จึงไม่ลากเส้น
-    return { cur, N, dayNo, from, line, work, con, sold, cls, todo };
+    return { cur, N, dayNo, from, clsNext, line, work, con, sold, cls, todo };
   }
   // วันที่ผ่านมาแล้วแต่ยังไม่ส่งรายงาน (ย้อนไม่เกิน 31 วัน และไม่ก่อนวันเริ่มใช้แอพ)
   function pending(st, today) {
@@ -240,9 +264,9 @@
   }
   function restore(o) {
     if (!o || o.kind !== 'fluke-report' || o.ver !== 1 || !Array.isArray(o.members) || !o.days || typeof o.days !== 'object') return null;
-    const st = Object.assign(fresh(), o); st.months = o.months || {}; if (!Array.isArray(st.habits)) st.habits = []; if (!st.hlog || typeof st.hlog !== 'object') st.hlog = {}; st.cfg = Object.assign(fresh().cfg, o.cfg);
+    const st = Object.assign(fresh(), o); st.months = o.months || {}; if (!Array.isArray(st.habits)) st.habits = []; if (!st.hlog || typeof st.hlog !== 'object') st.hlog = {}; st.plan = cleanPlan(st.plan); st.cfg = Object.assign(fresh().cfg, o.cfg);
     for (const d in st.days) { if (!isDate(d)) { delete st.days[d]; continue; } st.days[d] = Object.assign(emptyDay(), st.days[d]); }
     return st;
   }
-  return { bgRate, conGoal, bgParse, streak, agenda, CLASSES, TIERS, uid, n, pad, iso, parse, add, ym, dim, diff, isDate, fmt, byTime, emptyDay, fresh, day, hasWork, used, left, pickPkg, memberInfo, totals, fluke, income, isOff, overview, pending, check, needCarry, commPct, mergeSettings, fromPixel, restore };
+  return { SHIFTS, OFFS, shiftOf, clsPlan, planned, setPlan, bgRate, conGoal, bgParse, streak, agenda, CLASSES, TIERS, uid, n, pad, iso, parse, add, ym, dim, diff, isDate, fmt, byTime, emptyDay, fresh, day, hasWork, used, left, pickPkg, memberInfo, totals, fluke, income, isOff, overview, pending, check, needCarry, commPct, mergeSettings, fromPixel, restore };
 });

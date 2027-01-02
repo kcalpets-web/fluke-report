@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  const VER = '1.5.0', KEY = 'fr_v1', PREV = 'fr_prev', C = Core, $ = s => document.querySelector(s);
+  const VER = '1.6.0', KEY = 'fr_v1', PREV = 'fr_prev', C = Core, $ = s => document.querySelector(s);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const MON = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'], DOW = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัส', 'ศุกร์', 'เสาร์'];
   const today = () => C.iso(new Date()), dow = d => C.parse(d).getDay();
@@ -42,13 +42,13 @@
   };
   const icon = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${IC[k] || IC.star}</svg>`;
   function vHome() {
-    const now = new Date(), T = today(), ph = Scene.phase(now.getHours()), o = C.overview(st, C.ym(T), T), w = st.cfg.week[dow(T)] || {}, x = C.day(st, T), ag = C.agenda(st, T), k = C.streak(st, T), log = st.hlog[T] || [];
+    const now = new Date(), T = today(), ph = Scene.phase(now.getHours()), o = C.overview(st, C.ym(T), T), sh = C.shiftOf(st, T), x = C.day(st, T), ag = C.agenda(st, T), k = C.streak(st, T), log = st.hlog[T] || [];
     const hi = { dawn: 'อรุณสวัสดิ์', day: 'สวัสดีครับ', dusk: 'เย็นแล้ว อีกนิดเดียว', night: 'พักผ่อนได้แล้ว' }, clock = C.pad(now.getHours()) + ':' + C.pad(now.getMinutes()), nx = ag.list.findIndex(a => a.time && a.time >= clock);
-    const off = x.off || w.off, greet = ph === 'night' && nx >= 0 ? (now.getHours() < 5 ? hi.dawn : hi.dusk) : hi[ph], from = Math.max(0, Math.min(nx < 0 ? (ag.list.some(a => a.time) ? 99 : 0) : nx - 1, ag.list.length - 4)), show = ag.list.slice(from, from + 4), climb = o.con.target ? Math.min(100, o.con.pct) : 0, done = st.habits.filter(h => log.includes(h.id)).length;
-    return `<section class="hero" style="color:${Scene.P[ph].ink}">${Scene.draw(ph, climb)}<div class="hi"><p>${DOW[dow(T)]} ${dm(T)}</p><h1>${greet}</h1><p>${off ? 'วันนี้วันหยุด' : w.text ? 'กะ ' + esc(w.text) : ''}</p></div></section><div class="hb">` +
+    const off = x.off || sh.off, greet = ph === 'night' && nx >= 0 ? (now.getHours() < 5 ? hi.dawn : hi.dusk) : hi[ph], from = Math.max(0, Math.min(nx < 0 ? (ag.list.some(a => a.time) ? 99 : 0) : nx - 1, ag.list.length - 4)), show = ag.list.slice(from, from + 4), climb = o.con.target ? Math.min(100, o.con.pct) : 0, done = st.habits.filter(h => log.includes(h.id)).length;
+    return `<section class="hero" style="color:${Scene.P[ph].ink}">${Scene.draw(ph, climb)}<div class="hi"><p>${DOW[dow(T)]} ${dm(T)}</p><h1>${greet}</h1><p>${x.off ? 'ลา/หยุด' : sh.off ? esc(sh.text) : sh.text ? 'กะ ' + esc(sh.text) : ''}</p></div></section><div class="hb">` +
       (!st.members.length && !Object.keys(st.days).length && !Object.keys(st.months).length ? startCard() : '') +
       `<button class="box climb" data-a="${o.con.target ? 'tab' : 'bg0'}" data-v="2"><span class="row"><span><b>${o.con.target ? (o.con.rem ? 'ปีนถึง ' + Math.round(climb) + '% ของเดือนนี้' : 'ถึงยอดเขาแล้ว ครบเป้าเดือนนี้') : 'ตั้งเป้าชั่วโมงสอน แล้วเริ่มปีน'}</b><br><span class="mut">${o.con.target ? 'สอนแล้ว ' + C.fmt(o.con.done) + ' จาก ' + (o.con.est ? '~' : '') + C.fmt(o.con.target) + ' ชม.' + (o.con.rem && o.work ? ' · วันละ ' + C.fmt(Math.ceil(o.con.rem / o.work * 10) / 10) : '') : 'สอนแล้ว ' + C.fmt(o.con.done) + ' ชม. · ยังไม่ได้ใส่ Con BG'}</span></span><span class="go" aria-hidden="true">›</span></span></button>` +
-      `<h2>ตารางวันนี้ <span>${ag.list.length ? ag.list.length + ' รายการ' + (ag.plan ? ' · จากที่จดไว้เมื่อวาน' : '') : ''}</span></h2><div class="box ag">${show.map((a, i) => `<div class="ar${from + i === nx ? ' nx' : a.time && a.time < clock ? ' ps' : ''}"><b>${hm(a.time)}</b><span>${esc(a.name)}</span><i>${from + i === nx ? 'ถัดไป' : a.tag}</i></div>`).join('') || `<p class="mut" style="padding:4px 0 8px">${off ? 'พักให้เต็มที่ครับ' : 'ยังไม่มีนัดที่จดไว้'}</p>`}${ag.list.length > show.length ? `<p class="mut">ทั้งหมด ${ag.list.length} รายการ</p>` : ''}<button class="btn pri" data-a="tab" data-v="0">${ag.list.length && !ag.plan ? 'แก้งานวันนี้' : 'บันทึกงานวันนี้'}</button></div>` +
+      `<h2>ตารางวันนี้ <span>${ag.list.length ? ag.list.length + ' รายการ' + (ag.plan ? ' · ตามแผน' : '') : ''}</span></h2><div class="box ag">${show.map((a, i) => `<div class="ar${from + i === nx ? ' nx' : a.time && a.time < clock ? ' ps' : ''}"><b>${hm(a.time)}</b><span>${esc(a.name)}</span><i>${from + i === nx ? 'ถัดไป' : a.tag}</i></div>`).join('') || `<p class="mut" style="padding:4px 0 8px">${off ? 'พักให้เต็มที่ครับ' : 'ยังไม่มีนัดที่จดไว้'}</p>`}${ag.list.length > show.length ? `<p class="mut">ทั้งหมด ${ag.list.length} รายการ</p>` : ''}<button class="btn pri" data-a="tab" data-v="0">${ag.list.length && !ag.plan ? 'แก้งานวันนี้' : 'บันทึกงานวันนี้'}</button><button class="btn" data-a="cal">ตารางทั้งเดือน</button></div>` +
       `<h2>นิสัยประจำวัน <span>${done}/${st.habits.length}${k ? ' · ต่อเนื่อง ' + k + ' วัน' : ''}</span></h2><div class="hs">${st.habits.map((h, i) => { const on = log.includes(h.id), s = C.streak(st, T, h.id); return `<button class="h h${i % 5}${on ? ' on' : ''}" data-a="habit" data-v="${h.id}" aria-pressed="${on}"><span class="row">${icon(h.ic)}<span class="ck2" aria-hidden="true">${on ? '✓' : ''}</span></span><b>${esc(h.name)}</b><span class="wk" aria-hidden="true">${[6, 5, 4, 3, 2, 1, 0].map(d => `<i class="${(st.hlog[C.add(T, -d)] || []).includes(h.id) ? 'f' : ''}"></i>`).join('')}</span><small>${s ? 'ต่อเนื่อง ' + s + ' วัน' : 'เริ่มวันนี้'}</small></button>`; }).join('')}<button class="h add" data-a="habits">แก้รายการ</button></div>` +
       `<h2>เป้าหมายเดือนนี้</h2><button class="box row" data-a="tab" data-v="2" style="display:flex">${jar(o.sold.pct, ph)}<span style="flex:1"><b>ยอดขาย ${o.sold.target ? Math.round(o.sold.pct) + '%' : ''}</b><br><span class="mut">฿${C.fmt(o.sold.done)}${o.sold.target ? ' จาก ' + C.fmt(o.sold.target) : ''}</span><br><b style="display:block;margin-top:10px">คลาส ${C.fmt(o.cls.done)}${o.cls.target ? '/' + C.fmt(o.cls.target) : ''}</b><span class="dots">${Array.from({ length: Math.min(40, Math.max(o.cls.target, o.cls.done)) }, (_, i) => `<i class="${i < o.cls.done ? 'f' : ''}"></i>`).join('')}</span></span></button></div>`;
   }
@@ -58,17 +58,17 @@
   }
 
   function vDay() {
-    const x = C.day(st, date), w = st.cfg.week[dow(date)] || {}, b = scope === 'tmr' ? x.tmr : x, isT = scope === 'today';
-    head(date === today() ? 'วันนี้ทำอะไรบ้าง' : 'บันทึก ' + dm(date), DOW[dow(date)] + ' ' + dm(date) + (x.off ? ' · ลา/หยุด' : w.off ? ' · วันหยุด' : w.text ? ' · ' + esc(w.text) : ''), pick());
+    const x = C.day(st, date), sh = C.shiftOf(st, date), b = scope === 'tmr' ? x.tmr : x, isT = scope === 'today';
+    head(date === today() ? 'วันนี้ทำอะไรบ้าง' : 'บันทึก ' + dm(date), DOW[dow(date)] + ' ' + dm(date) + (x.off ? ' · ลา/หยุด' : sh.text ? ' · ' + esc(sh.text) : ''), pick());
     const usedM = new Set(b.pt.map(p => p.mid).filter(Boolean)), rest = st.members.filter(m => !usedM.has(m.id));
     const fd = dow(forDate()); rest.sort((a, c) => (c.usual && c.usual[fd] ? 1 : 0) - (a.usual && a.usual[fd] ? 1 : 0));
-    const prev = C.day(st, C.add(date, -1)).tmr, canPull = isT && !b.pt.length && !b.cls.length && prev.pt.length + prev.cls.length;
-    const usedC = new Set(b.cls.map(c => c.type)), sug = st.cfg.usualClass[fd] || {};
+    const prev = C.planned(st, date), canPull = isT && !b.pt.length && !b.cls.length && prev.pt.length + prev.cls.length;
+    const usedC = new Set(b.cls.map(c => c.type)), sug = Object.fromEntries(C.clsPlan(st, forDate()).map(c => [c.type, c.time || '?'])), clsLeft = C.CLASSES.filter(c => !usedC.has(c)).sort((a, c) => (sug[c] ? 1 : 0) - (sug[a] ? 1 : 0));
     return (!st.members.length && !Object.keys(st.days).length ? startCard() : '') +
       `<div class="tabs"><button data-a="scope" data-v="today" class="${isT ? 'on' : ''}">${date === today() ? 'วันนี้' : dm(date)}</button><button data-a="scope" data-v="tmr" class="${isT ? '' : 'on'}">${date === today() ? 'นัดพรุ่งนี้' : 'นัด ' + dm(C.add(date, 1))} (${x.tmr.pt.length})</button></div>` +
-      (canPull ? `<button class="box" style="margin-top:10px" data-a="pull"><span class="row"><span>เมื่อวานจดนัดไว้ ${canPull} รายการ</span><b class="lk">นำมาใส่</b></span></button>` : '') +
+      (canPull ? `<button class="box" style="margin-top:10px" data-a="pull"><span class="row"><span>ตามแผนวันนี้มี ${canPull} รายการ</span><b class="lk">นำมาใส่</b></span></button>` : '') +
       `<h2>${isT ? 'สอนใคร' : 'นัดใครไว้'} <span>แตะชื่อเพื่อใส่ประเภทและเวลา</span></h2><div class="chips">${b.pt.slice().sort(C.byTime).map(p => `<button class="c on${p.time ? '' : ' no'}" data-a="pt" data-v="${p.id}">${esc(p.name)}<i>${p.kind} ${hm(p.time)}</i></button>`).join('')}${rest.map(m => `<button class="c" data-a="ptnew" data-v="${m.id}">${esc(m.name)}</button>`).join('')}<button class="c add" data-a="name">+ เพิ่มชื่อ</button></div>` +
-      `<h2>คลาส</h2><div class="chips">${b.cls.slice().sort(C.byTime).map(c => `<button class="c on${c.time ? '' : ' no'}" data-a="cls" data-v="${c.id}">${esc(c.type)}<i>${hm(c.time)}</i></button>`).join('')}${C.CLASSES.filter(c => !usedC.has(c)).map(c => `<button class="c" data-a="clsnew" data-v="${c}">${c}${sug[c] ? `<i class="mut">${hm(sug[c])}</i>` : ''}</button>`).join('')}</div>` +
+      `<h2>คลาส</h2><div class="chips">${b.cls.slice().sort(C.byTime).map(c => `<button class="c on${c.time ? '' : ' no'}" data-a="cls" data-v="${c.id}">${esc(c.type)}<i>${hm(c.time)}</i></button>`).join('')}${clsLeft.map(c => `<button class="c" data-a="clsnew" data-v="${c}">${c}${sug[c] ? `<i class="mut">${sug[c] === '?' ? 'ตามตาราง' : hm(sug[c])}</i>` : ''}</button>`).join('')}</div>` +
       (isT ? `<h2>Body First / Body Start <span>แตะเพื่อเพิ่ม</span></h2><div class="st">${[['bf', 0, 'BF1'], ['bf', 1, 'BF2'], ['bf', 2, 'BF3'], ['bs', 0, 'BS1'], ['bs', 1, 'BS2']].map(([k, i, l]) => `<div class="${x[k][i] ? 'on' : ''}"><button class="up" data-a="bump" data-v="${k},${i},1" aria-label="เพิ่ม ${l}"><small>${l}</small><b>${x[k][i]}</b></button>${x[k][i] ? `<button class="dn" data-a="bump" data-v="${k},${i},-1" aria-label="ลด ${l}">−</button>` : ''}</div>`).join('')}</div>` +
         `<h2>ยอดขาย</h2>${x.sold.map(s => `<button class="box" data-a="sale" data-v="${s.id}"><span class="row"><span><b>${esc(s.name)}</b><br><span class="mut">${esc(s.tier)} ${s.hrs} ครั้ง</span></span><b style="font-size:17px">฿${C.fmt(s.final)}</b></span></button>`).join('')}<button class="c add wide" data-a="sale" data-v="">+ เพิ่มยอดขาย</button><button class="btn pri" style="margin-top:16px" data-a="tab" data-v="1">ตรวจแล้วไปหน้าส่ง</button>` : '<button class="btn pri" style="margin-top:18px" data-a="tab" data-v="1">ตรวจแล้วไปหน้าส่ง</button>');
   }
@@ -96,7 +96,7 @@
       (o.cur && !Object.values(st.cfg.week).some(w => w.off) ? '<button class="box warn" style="margin-top:8px" data-a="set"><span class="row"><span>! ยังไม่ได้ตั้งวันหยุดประจำ วันทำงานที่เหลือจึงนับทุกวัน</span><b>ตั้ง</b></span></button>' : '') +
       (o.todo.length ? `<h2>ควรทำต่อ</h2><div class="box"><ul>${o.todo.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>` : '') +
       (pd.length ? `<h2>งานค้าง <span>${pd.length} วันยังไม่ได้ส่งรายงาน</span></h2>${pd.slice(0, 5).map(d => `<div class="box row" style="padding:3px 8px 3px 14px"><span>${dm(d)}</span><span>${C.hasWork(st.days[d]) ? '' : `<button class="lk mut" data-a="off" data-v="${d}">ลา/หยุด</button>`}<button class="lk" data-a="open" data-v="${d}">เปิด</button></span></div>`).join('')}` : '') +
-      `<button class="btn" style="margin-top:16px" data-a="set">ตั้งค่าและสำรองข้อมูล</button>`;
+      `<button class="btn" style="margin-top:16px" data-a="cal">ตารางกะและคลาสทั้งเดือน</button><button class="btn" data-a="set">ตั้งค่าและสำรองข้อมูล</button>`;
   }
   function chart(o) {
     const top = Math.max(o.con.target, o.line[o.line.length - 1], 10), X = d => 26 + d / o.N * 284, Y = v => 112 - v / top * 98, last = o.line.length - 1, v = o.line[last], low = Y(v) > 92;
@@ -144,7 +144,7 @@
     draw(cur.time);
   }
   function clsSheet(entry, type) {
-    const L = box().cls, t = entry ? entry.time : (st.cfg.usualClass[dow(forDate())] || {})[type] || '';
+    const L = box().cls, t = entry ? entry.time : (C.clsPlan(st, forDate()).find(c => c.type === type) || {}).time || '';
     sheet(`<h3>คลาส ${esc(type)}</h3>${fld('tm', 'เริ่มกี่โมง', t, 'type="time"')}${ok}${entry ? '<button class="btn" data-s="again">+ เพิ่มอีกรอบ</button><button class="btn del" data-s="del">เอาออก</button>' : cancel}`, {
       ok: () => { if (entry) entry.time = val('tm'); else L.push({ id: C.uid(), type, time: val('tm') }); done(); }, again: () => clsSheet(null, type), del: () => { L.splice(L.indexOf(entry), 1); done('เอาออกแล้ว'); }
     });
@@ -219,6 +219,23 @@
     const keep = () => document.querySelectorAll('[data-hn]').forEach(e => { const v = e.value.trim(); if (v) L[+e.dataset.hn].name = v; });
     draw();
   }
+  // ---------- ตารางทั้งเดือน ----------
+  function calSheet(mo) {
+    const N = C.dim(mo), lead = (dow(mo + '-01') + 6) % 7, T = today(), step = k => { const [y, m] = mo.split('-').map(Number), d = new Date(y, m - 1 + k, 1); calSheet(d.getFullYear() + '-' + C.pad(d.getMonth() + 1)); };
+    const ds = Array.from({ length: N }, (_, i) => mo + '-' + C.pad(i + 1)), cls = ds.reduce((a, d) => a + C.clsPlan(st, d).length, 0), work = ds.filter(d => !C.shiftOf(st, d).off).length, tg = (st.months[mo] || {}).cls;
+    sheet(`<div class="row"><button class="pill" data-s="pv" aria-label="เดือนก่อน">‹</button><h3 style="margin:0">ตาราง ${mName(mo)}</h3><button class="pill" data-s="nt" aria-label="เดือนถัดไป">›</button></div><p class="mut" style="text-align:center;margin:8px 0">ทำงาน ${work} วัน · คลาส ${cls}${tg ? ' จากเป้า ' + C.fmt(tg) : ''}</p><div class="cal">${['จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส', 'อา'].map(d => `<small>${d}</small>`).join('')}${'<span></span>'.repeat(lead)}${ds.map(d => { const s = C.shiftOf(st, d), c = C.clsPlan(st, d); return `<button data-s="d" data-v="${d}" class="${s.off ? 'of' : ''}${st.plan[d] ? ' own' : ''}${d === T ? ' td' : ''}" aria-label="${dm(d)} ${esc(s.text)} ${c.map(x => x.type).join(' ')}"><small>${+d.slice(8)}</small><b>${s.code === 'OFF' ? 'หยุด' : s.code || '–'}</b>${c.map(x => `<i>${x.type}</i>`).join('')}</button>`; }).join('')}</div><p class="mut" style="margin-top:10px">แตะวันเพื่อแก้ · ตัวหนา = ใส่เอง ตัวบาง = ตามแบบประจำสัปดาห์ · คลาสจะนับเป็นยอดจริงเมื่อบันทึกในหน้างานวันนี้</p><button class="btn" data-s="x">ปิด</button>`, { pv: () => step(-1), nt: () => step(1), d: v => planSheet(v) });
+    render();
+  }
+  function planSheet(d) {
+    const cur = C.shiftOf(st, d); let s = cur.code, L = C.clsPlan(st, d).map(c => ({ type: c.type, time: c.time })), rep = false;
+    const last = C.add(d, 1).slice(0, 7) !== C.ym(d), keep = () => { L.forEach((c, i) => { c.time = val('ct' + i); }); rep = $('#rep').checked; };
+    const put = () => { keep(); C.setPlan(st, d, { s, c: L }, rep); return save(); };
+    const draw = () => sheet(`<h3>${DOW[dow(d)]} ${dm(d)}</h3><label>กะ</label>${seg('sf', Object.keys(C.SHIFTS).map(k => [k, k]).concat([['OFF', 'หยุด'], ['AL', 'AL'], ['PH', 'PH']]), s)}<p class="mut" style="margin-top:6px">${C.SHIFTS[s] || C.OFFS[s] || 'ยังไม่ได้เลือกกะ'}</p><label>คลาส</label>${L.map((c, i) => `<div class="row" style="margin-top:6px"><b style="width:46px">${c.type}</b><label style="flex:1;margin:0"><input id="ct${i}" type="time" aria-label="เวลา ${c.type}" value="${c.time}"></label><button class="lk del" data-s="rm" data-v="${i}">ลบ</button></div>`).join('')}<div class="seg" style="margin-top:8px">${C.CLASSES.map(c => `<button data-s="ad" data-v="${c}">+ ${c}</button>`).join('')}</div><label class="ck"><input type="checkbox" id="rep"${rep ? ' checked' : ''}> ใช้กับทุกวัน${DOW[dow(d)]}ที่เหลือของเดือน</label>${ok}${last ? '' : '<button class="btn" data-s="nx">บันทึก แล้วไปวันถัดไป</button>'}${st.plan[d] ? '<button class="btn" data-s="rs">ใช้แบบประจำสัปดาห์</button>' : ''}<button class="btn" data-s="bk">ย้อนกลับ</button>`, {
+      sf: v => { keep(); s = s === v ? '' : v; draw(); }, ad: v => { keep(); const u = Object.values(st.cfg.usualClass).map(o => o[v]).find(Boolean); L.push({ type: v, time: u || '' }); draw(); }, rm: v => { keep(); L.splice(+v, 1); draw(); },
+      ok: () => { if (put()) calSheet(C.ym(d)); }, nx: () => { if (put()) planSheet(C.add(d, 1)); }, rs: () => { keep(); C.setPlan(st, d, null, rep); save(); calSheet(C.ym(d)); }, bk: () => calSheet(C.ym(d))
+    });
+    draw();
+  }
   function setSheet() {
     const c = st.cfg, h = [...new Set([...Object.keys(c.prices), ...Object.keys(c.commission)])].map(Number).sort((a, b) => a - b), big = st.lastBackup ? 'สำรองล่าสุด ' + dm(C.iso(new Date(st.lastBackup))) : 'ยังไม่เคยสำรอง';
     sheet(`<h3>ตั้งค่า</h3><div class="box"><b>ข้อมูลอยู่ในเครื่องนี้เท่านั้น</b><p class="mut">${big} · ควรสำรองสัปดาห์ละครั้ง</p><button class="btn pri" data-s="exp">สำรองเป็นไฟล์</button><button class="btn" data-s="paste">วางข้อมูล</button><button class="btn" data-s="file">กู้คืน / นำเข้าไฟล์</button>${poHere() ? '<button class="btn" data-s="po">ดึงจาก Pixel Office ในเครื่องนี้</button>' : ''}</div>` +
@@ -255,7 +272,7 @@
       if (d && d.kind === 'pixel-office' && d.local) { offer(C.fromPixel(d.local, today())); return true; }
       if (d && d.kind === 'fluke-settings') {
         const g = C.mergeSettings(st, d); if (!g) { toast('ข้อมูลนี้ใช้ไม่ได้'); return false; }
-        ask('เพิ่มเรตและราคา?', 'เติมเฉพาะช่องที่ยังว่าง ยอดและรายงานที่กรอกไว้ไม่เปลี่ยน' + (g.members ? ' · เพิ่มเมมเบอร์ ' + g.members + ' คน' : ''), 'เพิ่ม', () => { const old = st; st = g.st; if (!save()) { st = old; return; } close(); render(); toast('เพิ่มแล้ว'); }); return true;
+        ask('เพิ่มข้อมูลนี้?', 'เติมเฉพาะช่องที่ยังว่าง ยอดและรายงานที่กรอกไว้ไม่เปลี่ยน' + (g.members ? ' · เพิ่มเมมเบอร์ ' + g.members + ' คน' : '') + (g.plan ? ' · ใส่ตารางงาน ' + g.plan + ' วัน' : ''), 'เพิ่ม', () => { const old = st; st = g.st; if (!save()) { st = old; return; } close(); render(); toast('เพิ่มแล้ว'); }); return true;
       }
       const r = C.restore(d); if (!r) { toast('ไม่ใช่ข้อมูลของแอพนี้หรือ Pixel Office'); return false; } offer({ st: r, info: { members: r.members.length, days: Object.keys(r.days).length, last: Object.keys(r.days).sort().pop() || '', unsent: 0 } }); return true;
   }
@@ -293,9 +310,9 @@
     pt: v => { const p = box().pt.find(x => x.id === v); ptSheet(p, p); }, ptnew: v => ptSheet(null, { mid: v, name: mem(v).name }), name: nameSheet,
     cls: v => { const c = box().cls.find(x => x.id === v); clsSheet(c, c.type); }, clsnew: v => clsSheet(null, v),
     bump: v => { const [k, i, d] = v.split(','); D()[k][i] = Math.max(0, D()[k][i] + Number(d)); save(); render(); },
-    sale: v => saleSheet(D().sold.find(s => s.id === v)), mem: memSheet, bg: () => bgSheet(month), set: setSheet, paste: pasteSheet, habits: habitSheet, bg0: () => bgSheet(C.ym(today())),
+    sale: v => saleSheet(D().sold.find(s => s.id === v)), mem: memSheet, bg: () => bgSheet(month), set: setSheet, paste: pasteSheet, habits: habitSheet, cal: () => calSheet(C.ym(tab === 2 ? month + '-01' : today())), bg0: () => bgSheet(C.ym(today())),
     habit: v => { const T = today(), l = st.hlog[T] = st.hlog[T] || []; const i = l.indexOf(v); if (i < 0) l.push(v); else l.splice(i, 1); if (!l.length) delete st.hlog[T]; save(); render(); if (i < 0 && st.habits.length && st.habits.every(h => l.includes(h.id))) toast('ครบทุกข้อแล้ววันนี้'); }, inc: () => { showInc = !showInc; render(); }, share, copy, file: pickFile, pohere: importHere,
-    pull: () => { const p = C.day(st, C.add(date, -1)).tmr, x = D(); p.pt.forEach(e => { const m = mem(e.mid); x.pt.push({ id: C.uid(), mid: e.mid, name: e.name, kind: e.kind, time: e.time, pkgId: (C.pickPkg(st, m, e.kind, date) || {}).id || '' }); }); p.cls.forEach(e => x.cls.push({ id: C.uid(), type: e.type, time: e.time })); save(); render(); toast('ใส่ให้แล้ว ใครไม่ได้มาให้แตะแล้วเอาออก'); },
+    pull: () => { const p = C.planned(st, date), x = D(); p.pt.forEach(e => { const m = mem(e.mid); x.pt.push({ id: C.uid(), mid: e.mid, name: e.name, kind: e.kind, time: e.time, pkgId: (C.pickPkg(st, m, e.kind, date) || {}).id || '' }); }); p.cls.forEach(e => x.cls.push({ id: C.uid(), type: e.type, time: e.time })); save(); render(); toast('ใส่ให้แล้ว ใครไม่ได้มาให้แตะแล้วเอาออก'); },
     fix: v => { if (v === 'bg') return bgSheet(C.ym(date)); tab = 0; const x = C.day(st, date); scope = v === 'time' && ![...x.pt, ...x.cls].some(p => !p.time) ? 'tmr' : 'today'; render(); },
     unsent: () => { const x = D(); delete x.sentAt; delete x.sentText; save(); render(); }, off: v => { st.days[v] = Object.assign(C.emptyDay(), st.days[v], { off: true }); save(); render(); }, open: v => { date = v; scope = 'today'; tab = 0; render(); $('#view').scrollTop = 0; }
   };
